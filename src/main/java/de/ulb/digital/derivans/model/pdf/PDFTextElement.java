@@ -138,9 +138,9 @@ public class PDFTextElement implements ITextElement, IVisualElement {
 			}
 			return builder.toString().trim();
 		}
-		// text must remain in logical order:
-		// the PDF processor's bidi engine (BaseDirection)
-		// performs the reordering for right-to-left script
+		// text must remain in logical order (model layer contract):
+		// the rendering adapter paints visual order for RTL tokens,
+		// cf. ITextProcessor.render() and docs/RTL-Text-Rendering.md
 		return this.text;
 	}
 

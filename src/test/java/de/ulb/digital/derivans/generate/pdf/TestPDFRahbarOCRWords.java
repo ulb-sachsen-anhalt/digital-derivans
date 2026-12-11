@@ -57,6 +57,7 @@ class TestPDFRahbarOCRWords {
 		pdfStep.setImageDpi(300); // prevent re-scaling for testing
 		pdfStep.setRenderLevel(TypeConfiguration.RENDER_LEVEL_WORD);
 		pdfStep.setDebugRender(true);
+		pdfStep.setShapeText(true);
 		pdfStep.setPathPDF(workDirWord.resolve("1981185920_88120_word.pdf"));
 		DerivateFS derivate = new DerivateFS(workDirWord);
 		derivate.init(TestHelper.ULB_MAX_PATH);

@@ -399,6 +399,14 @@ public class DerivansConfiguration {
 			LOGGER.debug("set render text visibility '{}'", optRenderVis.get());
 			step.setRenderModus(TypeConfiguration.get(optRenderVis.get()));
 		}
+		// optional contextual shaping for arabic script (presentation forms)
+		String keyPdfRenderShaping = section + ".render_text_shaping";
+		Optional<String> optRenderShaping = extractValue(conf, keyPdfRenderShaping, String.class);
+		if (optRenderShaping.isPresent()) {
+			boolean mustShape = Boolean.parseBoolean(optRenderShaping.get());
+			LOGGER.debug("set render text shaping to '{}'", mustShape);
+			step.setShapeText(mustShape);
+		}
 		// disable automated enrichment of created PDF file into metadata file
 		String keyPdfEnrichMeta = section + "." + DefaultConfiguration.Key.PDF_ENRICH_METADATA;
 		Optional<String> optEnrichMeta = extractValue(conf, keyPdfEnrichMeta, String.class);

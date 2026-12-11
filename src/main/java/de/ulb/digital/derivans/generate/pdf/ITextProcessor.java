@@ -62,6 +62,7 @@ import de.ulb.digital.derivans.model.pdf.PDFPage;
 import de.ulb.digital.derivans.model.pdf.PDFResult;
 import de.ulb.digital.derivans.model.pdf.PDFTextElement;
 import de.ulb.digital.derivans.model.step.DerivateStepPDF;
+import de.ulb.digital.derivans.model.text.ArabicShaper;
 
 /**
  * 
@@ -100,6 +101,8 @@ public class ITextProcessor implements IPDFProcessor {
 
 	private boolean debugRender;
 
+	private boolean shapeText = false;
+
 	private DerivateStepPDF pdfStep;
 
 	private IDerivate derivate;
@@ -130,6 +133,7 @@ public class ITextProcessor implements IPDFProcessor {
 		this.renderLevel = pdfStep.getRenderLevel();
 		this.renderModus = pdfStep.getRenderModus();
 		this.debugRender = pdfStep.getDebugRender();
+		this.shapeText = Boolean.TRUE.equals(pdfStep.getShapeText());
 		this.setDpi(pdfStep.getImageDpi());
 		this.derivate = derivate;
 		this.font = this.loadFont("ttf/DejaVuSans.ttf");
@@ -447,10 +451,13 @@ public class ITextProcessor implements IPDFProcessor {
 		if (text == null) {
 			return token;
 		}
+		if (this.shapeText && token.isRTL()) {
+			text = shapeRenderable(text);
+		}
 		Rectangle2D box = token.getBox();
 		float leftMargin = (float) box.getMinX();
 		float baselineY = token.getBaseline().getY1();
-		float hScale = calculateHorizontalScaling(token);
+		float hScale = calculateHorizontalScaling(text, token);
 		if (this.debugRender) {
 			LOGGER.trace("put '{}' at baseline {}x{} size:{}, scale:{})",
 					text, leftMargin, baselineY, fontSize, hScale);
@@ -458,6 +465,17 @@ public class ITextProcessor implements IPDFProcessor {
 			pdfCanvas.setStrokeColor(dbgColorBase).setLineWidth(DBG_LINEWIDTH_BASE)
 					.moveTo(leftMargin, baselineY)
 					.lineTo(rightMargin, baselineY).closePathStroke();
+		}
+		if (token.isRTL()) {
+			// paint visual order: PDF viewers draw glyph sequences
+			// strictly left-to-right, and iText (open source) performs
+			// NO bidi reordering of the paint order - BaseDirection
+			// affects alignment only (empirically verified, cf.
+			// docs/RTL-Text-Rendering.md). Hence reverse the logical
+			// text once, so the first logical character lands rightmost.
+			// Extraction consumers (PDFBox, Acrobat) normalize visual
+			// runs back to logical order.
+			text = new StringBuilder(text).reverse().toString();
 		}
 		Text txt = new Text(text).setFont(this.font).setFontSize(fontSize).setHorizontalScaling(hScale);
 		try {
@@ -532,6 +550,32 @@ public class ITextProcessor implements IPDFProcessor {
 
 	/**
 	 * 
+	 * Apply contextual shaping for arabic script if the resultant
+	 * presentation forms are all renderable with the embedded font,
+	 * otherwise resist to the unshaped text.
+	 * 
+	 * @param harmonized text in logical order
+	 * @return shaped text or unshaped fallback
+	 */
+	String shapeRenderable(String harmonized) {
+		String shaped = ArabicShaper.shape(harmonized);
+		if (shaped.equals(harmonized)) {
+			return harmonized;
+		}
+		for (int i = 0; i < shaped.length(); i++) {
+			char c = shaped.charAt(i);
+			if (!Character.isSurrogate(c) && !this.font.containsGlyph(c)) {
+				LOGGER.debug("shaped form '{}' of '{}' not contained in font '{}', resist to unshaped text",
+						String.format("U+%04X", (int) c), shaped,
+						this.font.getFontProgram().getFontNames().toString());
+				return harmonized;
+			}
+		}
+		return shaped;
+	}
+
+	/**
+	 * 
 	 * Calculate font scaling to fit given text into the specified width.
 	 * cf. https://kb.itextpdf.com/itext/how-to-choose-the-optimal-size-for-a-font
 	 * Value range unclear; according to Specs it's percents (i.e. 0-100)
@@ -545,7 +589,10 @@ public class ITextProcessor implements IPDFProcessor {
 	 * @throws IOException
 	 */
 	float calculateHorizontalScaling(PDFTextElement token) {
-		String text = token.getText();
+		return calculateHorizontalScaling(token.getText(), token);
+	}
+
+	float calculateHorizontalScaling(String text, PDFTextElement token) {
 		
 		// Guard against empty or null text
 		if (text == null || text.isEmpty()) {

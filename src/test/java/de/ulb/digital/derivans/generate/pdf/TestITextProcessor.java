@@ -170,17 +170,18 @@ class TestITextProcessor {
 
 	/**
 	 * 
-	 * Text must be rendered in logical character order for
-	 * right-to-left script, i.e. reordering is performed
-	 * exclusively by the bidi engine (BaseDirection).
-	 * 
-	 * Regression guard against mirrored persian text output
-	 * due to manual string reversal before rendering.
+	 * Regression guard for RTL paint order: iText (open source)
+	 * performs NO bidi reordering of the glyph paint order
+	 * (BaseDirection affects alignment only), hence the processor
+	 * must reverse logical RTL text itself. The content stream
+	 * then paints visual order - first logical character rightmost -
+	 * and iText's PdfTextExtractor passes the painted sequence
+	 * through, so extraction yields the visually painted order.
 	 * 
 	 * @throws Exception
 	 */
 	@Test
-	void testRenderPersianLineLogicalOrder(@TempDir Path tempDir) throws Exception {
+	void testRenderPersianLineVisualOrder(@TempDir Path tempDir) throws Exception {
 		// arrange: line "کرده اند مثلاً" with word boxes
 		// at visual positions, rightmost word first (like ALTO OCR)
 		PDFTextElement line = buildTextLine(
@@ -192,16 +193,20 @@ class TestITextProcessor {
 		// act
 		String extracted = renderTextLine(pdfPath, line);
 
-		// assert
-		assertEquals("کرده اند مثلاً", extracted);
+		// assert: painted in visual order
+		String visual = new StringBuilder("کرده اند مثلاً").reverse().toString();
+		assertEquals(visual, extracted);
 	}
 
 	/**
 	 * 
 	 * Mixed content line starting with latin word and
-	 * embedded persian text: irrespective of detected
-	 * base direction, the embedded RTL run must not
-	 * appear mirrored.
+	 * embedded persian text: the line is detected as LTR
+	 * (first-strong heuristic) and painted as-is. Extraction
+	 * passes the logical sequence through; the embedded RTL
+	 * run remains un-reordered until run segmentation is
+	 * implemented (cf. docs/RTL-Text-Rendering.md, Known
+	 * Limitations).
 	 * 
 	 * @throws Exception
 	 */
@@ -224,12 +229,13 @@ class TestITextProcessor {
 	/**
 	 * 
 	 * Single persian word rendered at word-level: the
-	 * glyph sequence within the word must remain logical.
+	 * glyph sequence within the word must be painted in
+	 * visual order (first logical character rightmost).
 	 * 
 	 * @throws Exception
 	 */
 	@Test
-	void testRenderPersianWordLogicalOrder(@TempDir Path tempDir) throws Exception {
+	void testRenderPersianWordVisualOrder(@TempDir Path tempDir) throws Exception {
 		// arrange
 		PDFTextElement word = new PDFTextElement("دیبا",
 				new Rectangle2D.Float(300.0f, 80.0f, 60.0f, 20.0f));
@@ -239,7 +245,42 @@ class TestITextProcessor {
 		String extracted = renderTextLine(pdfPath, word);
 
 		// assert
-		assertEquals("دیبا", extracted);
+		String visual = new StringBuilder("دیبا").reverse().toString();
+		assertEquals(visual, extracted);
+	}
+
+	/**
+	 * 
+	 * Optional contextual shaping: with render_text_shaping
+	 * enabled, the processor shapes the logical text into
+	 * arabic presentation forms and paints the result in
+	 * visual order. iText's extractor passes the painted
+	 * sequence through; it normalizes (NFKC) back to the
+	 * logical base characters in reverse order.
+	 * 
+	 * @throws Exception
+	 */
+	@Test
+	void testRenderPersianWordShaped(@TempDir Path tempDir) throws Exception {
+		// arrange
+		DerivateStepPDF step = new DerivateStepPDF(".", ".");
+		step.setImageDpi(300);
+		step.setShapeText(true);
+		ITextProcessor processor = new ITextProcessor();
+		processor.init(step, new DerivateMD(java.nio.file.Path.of(
+				"src/test/resources/mets/kitodo2/319696111.xml")));
+		PDFTextElement word = new PDFTextElement("دیبا",
+				new Rectangle2D.Float(300.0f, 80.0f, 60.0f, 20.0f));
+		Path pdfPath = tempDir.resolve("rtl-persian-word-shaped.pdf");
+
+		// act
+		String extracted = renderTextLine(pdfPath, word, processor);
+
+		// assert: visual paint order of presentation forms,
+		// NFKC yields the reversed base word
+		String normalized = java.text.Normalizer.normalize(extracted, java.text.Normalizer.Form.NFKC);
+		assertEquals(new StringBuilder("دیبا").reverse().toString(), normalized);
+		assertEquals("\uFE8E\uFE92\uFBFE\uFEA9", extracted);
 	}
 
 	/**
@@ -279,7 +320,10 @@ class TestITextProcessor {
 	 * @throws Exception
 	 */
 	private String renderTextLine(Path pdfPath, PDFTextElement line) throws Exception {
-		ITextProcessor processor = new ITextProcessor();
+		return renderTextLine(pdfPath, line, new ITextProcessor());
+	}
+
+	private String renderTextLine(Path pdfPath, PDFTextElement line, ITextProcessor processor) throws Exception {
 		processor.loadFont("ttf/DejaVuSans.ttf");
 		PdfDocument pdfDocument = new PdfDocument(new PdfWriter(pdfPath.toString()));
 		pdfDocument.addNewPage(new PageSize(600, 200));

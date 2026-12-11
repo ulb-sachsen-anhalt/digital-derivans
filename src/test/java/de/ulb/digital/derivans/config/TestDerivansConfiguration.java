@@ -328,4 +328,37 @@ public class TestDerivansConfiguration {
 		assertEquals(IDerivans.IMAGE_Q80, pdfStep.getInputDir());
 		assertEquals(ORIGINAL_SUB_DIR, dSteps.get(0).getInputDir());
 	}
+
+	/**
+	 * 
+	 * Optional contextual shaping for arabic script is
+	 * disabled by default and enabled via
+	 * 'render_text_shaping' in the pdf step section.
+	 * 
+	 * @param tempDir
+	 * @throws Exception
+	 */
+	@Test
+	void testShapingOptionConfiguration(@TempDir Path tempDir) throws Exception {
+
+		// arrange: default - disabled
+		DerivateStepPDF defaultStep = new DerivateStepPDF(".", ".");
+		assertFalse(defaultStep.getShapeText());
+
+		// arrange: enabled via configuration
+		Path workDir = tempDir.resolve("shaping");
+		Files.createDirectories(workDir);
+		DerivansParameter dp = new DerivansParameter();
+		dp.setPathConfig(Path.of("src/test/resources/config/derivans_rtl_shaping.ini"));
+		dp.setPathInput(workDir);
+
+		// act
+		DerivansConfiguration dc = new DerivansConfiguration(dp);
+
+		// assert
+		var dSteps = dc.getDerivateSteps();
+		assertEquals(2, dSteps.size());
+		DerivateStepPDF pdfStep = (DerivateStepPDF) dSteps.get(1);
+		assertTrue(pdfStep.getShapeText());
+	}
 }

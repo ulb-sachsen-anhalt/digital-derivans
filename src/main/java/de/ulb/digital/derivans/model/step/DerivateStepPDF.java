@@ -21,6 +21,7 @@ public class DerivateStepPDF extends DerivateStep {
 	protected boolean enrichMetadata = true;
 	private int imageDpi = DefaultConfiguration.DEFAULT_IMAGE_DPI;
 	private Boolean debugRender = Boolean.FALSE;
+	private Boolean shapeText = Boolean.FALSE;
 	private TypeConfiguration renderLevel = DefaultConfiguration.DEFAULT_RENDER_LEVEL;
 	private TypeConfiguration renderModus = DefaultConfiguration.DEFAULT_RENDER_VISIBILTY;
 	private String author = IDerivans.UNKNOWN;
@@ -78,6 +79,25 @@ public class DerivateStepPDF extends DerivateStep {
 
 	public void setRenderModus(TypeConfiguration modus) {
 		this.renderModus = modus;
+	}
+
+	/**
+	 * 
+	 * Whether arabic script text shall be shaped into
+	 * contextual presentation forms before rendering.
+	 * 
+	 * Please note: disabled by default since shaped text
+	 * extracts as presentation forms and thus degrades
+	 * fulltext search and copy/paste from the text layer.
+	 * 
+	 * @return true if shaping requested
+	 */
+	public Boolean getShapeText() {
+		return shapeText;
+	}
+
+	public void setShapeText(Boolean shapeText) {
+		this.shapeText = shapeText;
 	}
 
 	public Optional<String> getOptIdentifierXPath() {

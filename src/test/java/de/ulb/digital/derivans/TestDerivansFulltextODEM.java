@@ -143,12 +143,17 @@ class TestDerivansFulltextODEM {
 	 * 
 	 * Test total length of result text including whitespaces
 	 * 
+	 * Please note:
+	 * horizontal scaling is computed from the harmonized
+	 * text actually rendered (not the raw OCR token),
+	 * hence spacing may differ from former values.
+	 * 
 	 * @throws Exception
 	 */
 	@Test
 	void testPage07HasCertainLength() throws Exception {
 		var textPage07 = TestHelper.getTextAsSingleLine(pdfPath, 7);
-		assertEquals(1931, textPage07.length());
+		assertEquals(1940, textPage07.length());
 
 	}
 
