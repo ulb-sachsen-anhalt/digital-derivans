@@ -26,7 +26,10 @@ class TestTextElement {
 
 	/**
 	 * 
-	 * Ensure Changes in text orientation reflected on line-level, too.
+	 * Ensure text remains in logical order on line-level, too.
+	 * Reordering for right-to-left script is performed
+	 * by the PDF processor's bidi engine (BaseDirection),
+	 * therefore no manual reversal must happen here.
 	 * 
 	 */
 	@Test
@@ -42,8 +45,8 @@ class TestTextElement {
 
 		var printText = l1.forPrint();
 		assertTrue(printText.contains("Pascal"));
-		assertTrue(printText.contains("یصوصخم"));
-		assertTrue(printText.contains("درک"));
+		assertTrue(printText.contains("مخصوصی"));
+		assertTrue(printText.contains("کرد"));
 	}
 
 		/**

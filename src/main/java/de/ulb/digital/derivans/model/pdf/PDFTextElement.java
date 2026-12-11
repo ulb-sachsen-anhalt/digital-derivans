@@ -27,11 +27,6 @@ public class PDFTextElement implements ITextElement, IVisualElement {
 	// within the spanning rectangular area
 	public static final float DESCENT_RATIO = .25f;
 
-	// Important to mark end of actual token for heavy ligated
-	// script fonts like arabic or farsi
-	// cf. https://en.wikipedia.org/wiki/Zero-width_space
-	public static final char ZERO_WIDTH = '\u200b';
-
 	private Rectangle2D box;
 
 	private PDFTextElement.Baseline baseline;
@@ -138,18 +133,14 @@ public class PDFTextElement implements ITextElement, IVisualElement {
 		if (!this.children.isEmpty()) {
 			var builder = new StringBuilder();
 			for (var kid : this.children) {
-				var txtPrint = kid.forPrint();
-				builder.append(txtPrint);
-				if (kid.isRTL()) {
-					builder.append(ZERO_WIDTH);
-				}
+				builder.append(kid.forPrint());
 				builder.append(" ");
 			}
 			return builder.toString().trim();
 		}
-		if (this.isRTL()) {
-			return new StringBuilder(this.text).reverse().toString();
-		}
+		// text must remain in logical order:
+		// the PDF processor's bidi engine (BaseDirection)
+		// performs the reordering for right-to-left script
 		return this.text;
 	}
 

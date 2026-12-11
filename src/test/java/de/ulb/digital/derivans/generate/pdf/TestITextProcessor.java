@@ -4,14 +4,27 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.geom.Rectangle2D;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.nio.file.Path;
+
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import java.awt.geom.Rectangle2D;
+import com.itextpdf.kernel.geom.PageSize;
+import com.itextpdf.kernel.pdf.PdfDocument;
+import com.itextpdf.kernel.pdf.PdfReader;
+import com.itextpdf.kernel.pdf.PdfWriter;
+import com.itextpdf.kernel.pdf.canvas.PdfCanvas;
+import com.itextpdf.kernel.pdf.canvas.parser.PdfTextExtractor;
+import com.itextpdf.layout.Document;
 
 import de.ulb.digital.derivans.DigitalDerivansException;
 import de.ulb.digital.derivans.model.DerivateMD;
@@ -153,5 +166,143 @@ class TestITextProcessor {
 		// Assert: Should handle gracefully without throwing or returning Infinity
 		assertFalse(Float.isInfinite(result), "Scaling for empty text should not be infinite");
 		assertTrue(result > 0);
+	}
+
+	/**
+	 * 
+	 * Text must be rendered in logical character order for
+	 * right-to-left script, i.e. reordering is performed
+	 * exclusively by the bidi engine (BaseDirection).
+	 * 
+	 * Regression guard against mirrored persian text output
+	 * due to manual string reversal before rendering.
+	 * 
+	 * @throws Exception
+	 */
+	@Test
+	void testRenderPersianLineLogicalOrder(@TempDir Path tempDir) throws Exception {
+		// arrange: line "کرده اند مثلاً" with word boxes
+		// at visual positions, rightmost word first (like ALTO OCR)
+		PDFTextElement line = buildTextLine(
+			new String[] { "کرده", "اند", "مثلاً" },
+			new float[] { 300.0f, 250.0f, 150.0f },
+			80.0f);
+		Path pdfPath = tempDir.resolve("rtl-persian-line.pdf");
+
+		// act
+		String extracted = renderTextLine(pdfPath, line);
+
+		// assert
+		assertEquals("کرده اند مثلاً", extracted);
+	}
+
+	/**
+	 * 
+	 * Mixed content line starting with latin word and
+	 * embedded persian text: irrespective of detected
+	 * base direction, the embedded RTL run must not
+	 * appear mirrored.
+	 * 
+	 * @throws Exception
+	 */
+	@Test
+	void testRenderMixedContentLineLogicalOrder(@TempDir Path tempDir) throws Exception {
+		// arrange: line "Der Brief کرده اند"
+		PDFTextElement line = buildTextLine(
+			new String[] { "Der", "Brief", "کرده", "اند" },
+			new float[] { 60.0f, 110.0f, 250.0f, 200.0f },
+			80.0f);
+		Path pdfPath = tempDir.resolve("rtl-mixed-line.pdf");
+
+		// act
+		String extracted = renderTextLine(pdfPath, line);
+
+		// assert
+		assertEquals("Der Brief کرده اند", extracted);
+	}
+
+	/**
+	 * 
+	 * Single persian word rendered at word-level: the
+	 * glyph sequence within the word must remain logical.
+	 * 
+	 * @throws Exception
+	 */
+	@Test
+	void testRenderPersianWordLogicalOrder(@TempDir Path tempDir) throws Exception {
+		// arrange
+		PDFTextElement word = new PDFTextElement("دیبا",
+				new Rectangle2D.Float(300.0f, 80.0f, 60.0f, 20.0f));
+		Path pdfPath = tempDir.resolve("rtl-persian-word.pdf");
+
+		// act
+		String extracted = renderTextLine(pdfPath, word);
+
+		// assert
+		assertEquals("دیبا", extracted);
+	}
+
+	/**
+	 * 
+	 * Construct line-level token from words in logical order,
+	 * with each word box at it's visual position on the page,
+	 * cf. {@link de.ulb.digital.derivans.model.pdf.PDFPage#passOCRFrom}
+	 * 
+	 * @param words word texts in logical order
+	 * @param xPositions visual horizontal offsets, descending for RTL script
+	 * @param baselineY vertical offset within PDF coordinate space
+	 * @return line with attached word tokens
+	 */
+	private PDFTextElement buildTextLine(String[] words, float[] xPositions, float baselineY) {
+		var line = new PDFTextElement("", new Rectangle2D.Float(50.0f, baselineY, 400.0f, 20.0f));
+		for (int i = 0; i < words.length; i++) {
+			var word = new PDFTextElement(words[i],
+					new Rectangle2D.Float(xPositions[i], baselineY, 60.0f, 20.0f));
+			line.add(word);
+			word.setParent(line);
+		}
+		return line;
+	}
+
+	/**
+	 * 
+	 * Render single textual token into a one-page PDF and
+	 * extract the resultant text.
+	 * 
+	 * Please note: extraction with iText's PdfTextExtractor
+	 * instead of PDFBox, since PDFBox3 provides unreliable
+	 * results for RTL text.
+	 * 
+	 * @param pdfPath target path of the PDF
+	 * @param line token to render
+	 * @return extracted text from the rendered page
+	 * @throws Exception
+	 */
+	private String renderTextLine(Path pdfPath, PDFTextElement line) throws Exception {
+		ITextProcessor processor = new ITextProcessor();
+		processor.loadFont("ttf/DejaVuSans.ttf");
+		PdfDocument pdfDocument = new PdfDocument(new PdfWriter(pdfPath.toString()));
+		pdfDocument.addNewPage(new PageSize(600, 200));
+		Document document = new Document(pdfDocument);
+		setAccessibleField(processor, "document", document);
+		setAccessibleField(processor, "pdfDocument", pdfDocument);
+		Method render = ITextProcessor.class
+				.getDeclaredMethod("render", PdfCanvas.class, PDFTextElement.class);
+		render.setAccessible(true);
+		PDFTextElement rendered = (PDFTextElement) render.invoke(
+				processor, new PdfCanvas(pdfDocument.getLastPage()), line);
+		assertNotNull(rendered, "token was not rendered at all");
+		document.close();
+		pdfDocument.close();
+
+		try (PdfDocument reader = new PdfDocument(new PdfReader(pdfPath.toString()))) {
+			return PdfTextExtractor.getTextFromPage(reader.getPage(1)).trim();
+		}
+	}
+
+	private static void setAccessibleField(Object target, String name, Object value) throws Exception {
+		Field field = target.getClass().getDeclaredField(name);
+		field.setAccessible(true);
+		field.set(target, value);
 	}
 }
