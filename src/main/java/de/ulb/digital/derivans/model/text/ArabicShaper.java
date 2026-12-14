@@ -3,6 +3,10 @@ package de.ulb.digital.derivans.model.text;
 import java.util.HashMap;
 import java.util.Map;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
+
 /**
  * 
  * Contextual shaping for arabic script into Unicode
@@ -31,6 +35,8 @@ import java.util.Map;
  * @author hartwig
  */
 public final class ArabicShaper {
+
+	public static final Logger LOGGER = LogManager.getLogger(ArabicShaper.class);
 
 	// indices within the per-base form table
 	private static final int ISOLATED = 0;
@@ -243,6 +249,12 @@ public final class ArabicShaper {
 			} else {
 				// right-joining or non-joining: no initial / medial forms
 				form = joinsPrev ? FINAL : ISOLATED;
+			}
+			// prevent java.lang.ArrayIndexOutOfBoundsException: Index 1 out of bounds for length 1
+			// while rendering p75 of rahbar-01-1981185920_88214
+			if (form > forms.length - 1) {
+				LOGGER.error("invalid idx {} - fail to shape {}", form, logical);
+				return logical;
 			}
 			int shaped = forms[form];
 			out.append(shaped == 0 ? c : (char) shaped);
