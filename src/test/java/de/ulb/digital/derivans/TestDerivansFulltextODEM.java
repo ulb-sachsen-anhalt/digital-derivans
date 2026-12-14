@@ -153,7 +153,7 @@ class TestDerivansFulltextODEM {
 	@Test
 	void testPage07HasCertainLength() throws Exception {
 		var textPage07 = TestHelper.getTextAsSingleLine(pdfPath, 7);
-		assertEquals(1940, textPage07.length());
+		assertEquals(1915, textPage07.length());
 
 	}
 

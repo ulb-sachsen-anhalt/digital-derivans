@@ -511,12 +511,34 @@ public class ITextProcessor implements IPDFProcessor {
 				p.setTextAlignment(align);
 				txt.addStyle(rtlStyle);
 			}
-			this.document.showTextAligned(p, leftMargin, baselineY, align);
+			this.document.showTextAligned(p, leftMargin, calculateRenderAnchorY(baselineY, fontSize, selectedFont), align);
 			token.setPrinted(true);
 		} catch (PdfAConformanceException pdfAexc) {
 			LOGGER.warn("While rendering {} : {}", text, pdfAexc.getMessage());
 		}
 		return token;
+	}
+
+	/**
+	 *
+	 * iText's showTextAligned wraps the paragraph in a Div which is anchored
+	 * at the given y-coordinate with VerticalAlignment.BOTTOM, i.e. the y
+	 * denotes the bottom of the line box = baseline minus the font's
+	 * win-descender scaled by the font size. Without compensation, glyphs
+	 * render exactly that descent ABOVE the intended baseline, which for
+	 * arabic script fonts like Vazirmatn (win-descender .634 em, vs. .235 em
+	 * for DejaVu Sans) floats the text far above the OCR-derived baseline
+	 * (cf. {@link PDFTextElement#getBaseline()}).
+	 *
+	 * @param baselineY intended baseline in PDF coordinate space
+	 * @param fontSize size the text is rendered with
+	 * @param font the font the text is rendered with
+	 * @return y-coordinate which makes iText place the baseline at baselineY
+	 */
+	static float calculateRenderAnchorY(float baselineY, float fontSize, PdfFont font) {
+		// win-descender is negative, hence the anchor lies below the baseline
+		float fontDescent = font.getFontProgram().getFontMetrics().getWinDescender() / 1000f * fontSize;
+		return baselineY + fontDescent;
 	}
 
 	PdfFont selectFont(String text) {

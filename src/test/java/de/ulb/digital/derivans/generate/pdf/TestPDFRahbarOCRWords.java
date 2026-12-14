@@ -114,4 +114,28 @@ class TestPDFRahbarOCRWords {
 		assertEquals(1436, normalized.codePoints().filter(c -> !Character.isWhitespace(c)).count());
 	}
 
+	/**
+	 *
+	 * Regression: iText's showTextAligned anchors the paragraph's line
+	 * box bottom (baseline minus font win-descender) at the given
+	 * y-coordinate, which floated the rendered glyphs far above the
+	 * OCR-derived baseline - most visible with Vazirmatn's large
+	 * win-descender (.634 em vs. .236 em for DejaVu Sans).
+	 * The rendered baseline (PDFBox, from page top) must coincide
+	 * with the model baseline (from page bottom, asserted 667.5 above):
+	 * page height 761.52pt => 94.02pt from top.
+	 *
+	 * @throws Exception
+	 */
+	@Test
+	void testWordLevelPage01RenderedBaselineMatchesModel() throws Exception {
+		var pageHeight = 3173 * 72.0 / 300;
+		var expectedTopOrigin = pageHeight - 667.5;
+		var firstLine = TestHelper.getText(pdfPathWord, 1).split("\\n")[0];
+		var matcher = java.util.regex.Pattern.compile("y:([0-9,]+)").matcher(firstLine);
+		assertTrue(matcher.find());
+		var renderedBaseline = Double.parseDouble(matcher.group(1).replace(',', '.'));
+		assertEquals(expectedTopOrigin, renderedBaseline, 0.5);
+	}
+
 }

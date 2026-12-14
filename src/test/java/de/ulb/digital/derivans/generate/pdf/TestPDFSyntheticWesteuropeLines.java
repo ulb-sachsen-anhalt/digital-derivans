@@ -227,18 +227,18 @@ class TestPDFSyntheticWesteuropeLines {
 
 	@Test
 	void inspectPDFTextlayerLine01() throws Exception {
-		assertTrue(textlayerData[0].startsWith("[x:25,00 y:108"));
+		assertTrue(textlayerData[0].startsWith("[x:25,00 y:111,25"));
 		assertTrue(textlayerData[0].contains("11.25pt]BELLA CHIAO (DELLE MODINE)"));
 	}
 
 	@Test
 	void inspectPDFTextlayerLine02() throws Exception {
-		assertEquals("[x:25,00 y:133,61 11.25pt]Alla matina, appena alzata", textlayerData[1]);
+		assertEquals("[x:25,00 y:136,25 11.25pt]Alla matina, appena alzata", textlayerData[1]);
 	}
 
 	@Test
 	void inspectPDFTextlayerLine03() throws Exception {
-		assertEquals("[x:25,00 y:157,46 9.75pt]o bella chiao, bella chiao, bella chiao chiao chiao!",
+		assertEquals("[x:25,00 y:159,75 9.75pt]o bella chiao, bella chiao, bella chiao chiao chiao!",
 				textlayerData[2]);
 	}
 }
