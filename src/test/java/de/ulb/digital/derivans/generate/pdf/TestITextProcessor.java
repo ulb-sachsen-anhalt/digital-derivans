@@ -8,23 +8,38 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.geom.Rectangle2D;
+import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.verapdf.gf.foundry.VeraGreenfieldFoundryProvider;
+import org.verapdf.pdfa.Foundries;
+import org.verapdf.pdfa.flavours.PDFAFlavour;
 
 import com.itextpdf.kernel.geom.PageSize;
+import com.itextpdf.kernel.pdf.PdfAConformance;
 import com.itextpdf.kernel.pdf.PdfDocument;
+import com.itextpdf.kernel.pdf.PdfOutputIntent;
 import com.itextpdf.kernel.pdf.PdfReader;
 import com.itextpdf.kernel.pdf.PdfWriter;
 import com.itextpdf.kernel.pdf.canvas.PdfCanvas;
+import com.itextpdf.kernel.pdf.canvas.parser.EventType;
+import com.itextpdf.kernel.pdf.canvas.parser.PdfCanvasProcessor;
 import com.itextpdf.kernel.pdf.canvas.parser.PdfTextExtractor;
+import com.itextpdf.kernel.pdf.canvas.parser.data.IEventData;
+import com.itextpdf.kernel.pdf.canvas.parser.data.TextRenderInfo;
+import com.itextpdf.kernel.pdf.canvas.parser.listener.IEventListener;
 import com.itextpdf.layout.Document;
+import com.itextpdf.pdfa.PdfADocument;
 
 import de.ulb.digital.derivans.DigitalDerivansException;
 import de.ulb.digital.derivans.model.DerivateMD;
@@ -168,6 +183,127 @@ class TestITextProcessor {
 		assertTrue(result > 0);
 	}
 
+	@ParameterizedTest
+	@CsvSource({
+		"'العربية', Vazirmatn",
+		"'فارسی', Vazirmatn",
+		"'«فارسی»', Vazirmatn",
+		"'ʼفارسی', Vazirmatn",
+		"'123 العربية', Vazirmatn",
+		"'123 hello', DejaVuSans",
+		"'123', DejaVuSans",
+		"'hello فارسی', DejaVuSans",
+		"'فارسی hello', Vazirmatn"
+	})
+	void testSelectFont(String text, String expectedFont) throws Exception {
+		ITextProcessor processor = initializedProcessor();
+		String fontName = processor.selectFont(text).getFontProgram().getFontNames().getFontName();
+		assertTrue(fontName.contains(expectedFont), fontName);
+	}
+
+	@Test
+	void testRenderedFontsAndFallback(@TempDir Path tempDir) throws Exception {
+		Path pdfPath = tempDir.resolve("fonts.pdf");
+		ITextProcessor processor = initializedProcessor();
+		try (PdfDocument pdf = new PdfDocument(new PdfWriter(pdfPath.toString()));
+				Document document = new Document(pdf)) {
+			pdf.addNewPage(new PageSize(600, 200));
+			setAccessibleField(processor, "document", document);
+			setAccessibleField(processor, "pdfDocument", pdf);
+			renderToken(processor, pdf, "hello", 20);
+			renderToken(processor, pdf, "العربية", 80);
+			renderToken(processor, pdf, "فارسی", 140);
+			renderToken(processor, pdf, "«فارسی»", 200);
+			// Hebrew is missing in Vazirmatn; both scripts are covered by DejaVu.
+			renderToken(processor, pdf, "فارسیא", 260);
+			// Arabic U+0610 is missing in DejaVu but covered by Vazirmatn.
+			renderToken(processor, pdf, "helloؐ", 320);
+			// Supplementary code points must be checked as glyphs, not UTF-16 halves.
+			renderToken(processor, pdf, "فارسی😀", 380);
+			PDFTextElement missing = renderToken(processor, pdf, "漢", 440);
+			assertFalse(missing.isPrinted());
+		}
+
+		List<String> fonts = renderedFonts(pdfPath);
+		assertEquals(7, fonts.size());
+		assertTrue(fonts.get(0).contains("DejaVuSans"), fonts.toString());
+		for (int i = 1; i <= 3; i++) {
+			assertTrue(fonts.get(i).contains("Vazirmatn"), fonts.toString());
+		}
+		assertTrue(fonts.get(4).contains("DejaVuSans"), fonts.toString());
+		assertTrue(fonts.get(5).contains("Vazirmatn"), fonts.toString());
+		assertTrue(fonts.get(6).contains("DejaVuSans"), fonts.toString());
+	}
+
+	@Test
+	void testArabicAndDefaultFontsEmbeddedInPdfA(@TempDir Path tempDir) throws Exception {
+		Path pdfPath = tempDir.resolve("fonts-pdfa.pdf");
+		ITextProcessor processor = initializedProcessor();
+		try (InputStream icc = getClass().getClassLoader().getResourceAsStream("icc/eciRGB_v2.icc")) {
+			assertNotNull(icc);
+			PdfOutputIntent intent = new PdfOutputIntent("Custom", "", "http://www.color.org", "eciRGB_v2", icc);
+			try (PdfDocument pdf = new PdfADocument(new PdfWriter(pdfPath.toString()),
+					PdfAConformance.PDF_A_2B, intent);
+					Document document = new Document(pdf)) {
+				pdf.addNewPage(new PageSize(600, 200));
+				setAccessibleField(processor, "document", document);
+				setAccessibleField(processor, "pdfDocument", pdf);
+				renderToken(processor, pdf, "hello", 20);
+				renderToken(processor, pdf, "فارسی", 200);
+			}
+		}
+		List<String> fonts = renderedFonts(pdfPath);
+		assertEquals(2, fonts.size());
+		assertTrue(fonts.get(0).contains("DejaVuSans"), fonts.toString());
+		assertTrue(fonts.get(1).contains("Vazirmatn"), fonts.toString());
+
+		VeraGreenfieldFoundryProvider.initialise();
+		PDFAFlavour flavour = PDFAFlavour.fromString("2b");
+		try (InputStream input = java.nio.file.Files.newInputStream(pdfPath);
+				var parser = Foundries.defaultInstance().createParser(input, flavour)) {
+			var result = Foundries.defaultInstance().createValidator(flavour, false).validate(parser);
+			assertTrue(result.isCompliant(), "PDF/A validation failed");
+		}
+	}
+
+	private PDFTextElement renderToken(ITextProcessor processor, PdfDocument pdf, String text, float x)
+			throws Exception {
+		PDFTextElement token = new PDFTextElement(text, new Rectangle2D.Float(x, 80, 55, 20));
+		Method render = ITextProcessor.class.getDeclaredMethod("render", PdfCanvas.class, PDFTextElement.class);
+		render.setAccessible(true);
+		return (PDFTextElement) render.invoke(processor, new PdfCanvas(pdf.getLastPage()), token);
+	}
+
+	private List<String> renderedFonts(Path pdfPath) throws Exception {
+		List<String> fonts = new ArrayList<>();
+		try (PdfDocument pdf = new PdfDocument(new PdfReader(pdfPath.toString()))) {
+			new PdfCanvasProcessor(new IEventListener() {
+				@Override
+				public void eventOccurred(IEventData data, EventType type) {
+					TextRenderInfo info = (TextRenderInfo) data;
+					assertTrue(info.getFont().isEmbedded(), "Font should be embedded");
+					assertEquals(55.0f, info.getBaseline().getLength(), 0.1f,
+							"Text width should fit the OCR box with the selected font");
+					fonts.add(info.getFont().getFontProgram().getFontNames().getFontName());
+				}
+
+				@Override
+				public Set<EventType> getSupportedEvents() {
+					return Set.of(EventType.RENDER_TEXT);
+				}
+			}).processPageContent(pdf.getPage(1));
+		}
+		return fonts;
+	}
+
+	private ITextProcessor initializedProcessor() throws Exception {
+		DerivateStepPDF step = new DerivateStepPDF(".", ".");
+		step.setImageDpi(300);
+		ITextProcessor processor = new ITextProcessor();
+		processor.init(step, new DerivateMD(Path.of("src/test/resources/mets/kitodo2/319696111.xml")));
+		return processor;
+	}
+
 	/**
 	 * 
 	 * Regression guard for RTL paint order: iText (open source)
@@ -283,6 +419,18 @@ class TestITextProcessor {
 		assertEquals("\uFE8E\uFE92\uFBFE\uFEA9", extracted);
 	}
 
+	@Test
+	void testRenderUnshapedWhenNeitherFontHasPresentationForm(@TempDir Path tempDir) throws Exception {
+		DerivateStepPDF step = new DerivateStepPDF(".", ".");
+		step.setImageDpi(300);
+		step.setShapeText(true);
+		ITextProcessor processor = new ITextProcessor();
+		processor.init(step, new DerivateMD(Path.of("src/test/resources/mets/kitodo2/319696111.xml")));
+		PDFTextElement word = new PDFTextElement("\u06C0", new Rectangle2D.Float(300, 80, 60, 20));
+
+		assertEquals("\u06C0", renderTextLine(tempDir.resolve("unshaped-fallback.pdf"), word, processor));
+	}
+
 	/**
 	 * 
 	 * Construct line-level token from words in logical order,
@@ -320,11 +468,10 @@ class TestITextProcessor {
 	 * @throws Exception
 	 */
 	private String renderTextLine(Path pdfPath, PDFTextElement line) throws Exception {
-		return renderTextLine(pdfPath, line, new ITextProcessor());
+		return renderTextLine(pdfPath, line, initializedProcessor());
 	}
 
 	private String renderTextLine(Path pdfPath, PDFTextElement line, ITextProcessor processor) throws Exception {
-		processor.loadFont("ttf/DejaVuSans.ttf");
 		PdfDocument pdfDocument = new PdfDocument(new PdfWriter(pdfPath.toString()));
 		pdfDocument.addNewPage(new PageSize(600, 200));
 		Document document = new Document(pdfDocument);

@@ -111,18 +111,20 @@ public class ITextProcessor implements IPDFProcessor {
 
 	private PdfFont font;
 
+	private PdfFont arabicFont;
+
 	public static final float ITEXT_FONT_STEP = .5f;
 
-	private Style rtlStyle = new Style()
+	private final Style rtlStyle = new Style()
 			.setTextAlignment(TextAlignment.RIGHT)
 			.setBaseDirection(BaseDirection.RIGHT_TO_LEFT);
 
-	private Map<String, PDFPage> renderedPages = new HashMap<>();
+	private final Map<String, PDFPage> renderedPages = new HashMap<>();
 
 	// colors in debug mode
-	private Color dbgColorLine = new DeviceCmyk(1.0f, 1.0f, 0.0f, 0.0f);
-	private Color dbgColorWord = new DeviceCmyk(0.0f, 1.0f, 1.0f, 0.0f);
-	private Color dbgColorBase = new DeviceCmyk(0.0f, 0.0f, 1.0f, 0.0f);
+	private final Color dbgColorLine = new DeviceCmyk(1.0f, 1.0f, 0.0f, 0.0f);
+	private final Color dbgColorWord = new DeviceCmyk(0.0f, 1.0f, 1.0f, 0.0f);
+	private final Color dbgColorBase = new DeviceCmyk(0.0f, 0.0f, 1.0f, 0.0f);
 
 	PDFResult reportDoc = new PDFResult();
 
@@ -137,7 +139,7 @@ public class ITextProcessor implements IPDFProcessor {
 		this.setDpi(pdfStep.getImageDpi());
 		this.derivate = derivate;
 		this.font = this.loadFont("ttf/DejaVuSans.ttf");
-		this.rtlStyle = this.rtlStyle.setFont(this.font);
+		this.arabicFont = createFont("ttf/Vazirmatn-Regular.ttf");
 	}
 
 	public DerivateStruct getStructure() {
@@ -447,17 +449,37 @@ public class ITextProcessor implements IPDFProcessor {
 					IPDFProcessor.MIN_CHAR_SIZE, missedText);
 			return null;
 		}
-		String text = harmonizeText(token);
+		PdfFont selectedFont = selectFont(token.forPrint());
+		PdfFont fallbackFont = selectedFont == this.font ? this.arabicFont : this.font;
+		String text = harmonizeText(token, selectedFont);
 		if (text == null) {
+			text = harmonizeText(token, fallbackFont);
+			if (text != null) {
+				LOGGER.warn("Using fallback font for text '{}'", token.forPrint());
+				selectedFont = fallbackFont;
+			}
+		}
+		if (text == null) {
+			LOGGER.warn("Cannot render text '{}' with either font", token.forPrint());
 			return token;
 		}
 		if (this.shapeText && token.isRTL()) {
-			text = shapeRenderable(text);
+			String shaped = ArabicShaper.shape(text);
+			if (!containsGlyphs(selectedFont, shaped)) {
+				PdfFont otherFont = selectedFont == this.font ? this.arabicFont : this.font;
+				String fallbackText = harmonizeText(token, otherFont);
+				if (fallbackText != null && containsGlyphs(otherFont, ArabicShaper.shape(fallbackText))) {
+					LOGGER.warn("Using fallback font for shaped text '{}'", token.forPrint());
+					selectedFont = otherFont;
+					text = fallbackText;
+				}
+			}
+			text = shapeRenderable(text, selectedFont);
 		}
 		Rectangle2D box = token.getBox();
 		float leftMargin = (float) box.getMinX();
 		float baselineY = token.getBaseline().getY1();
-		float hScale = calculateHorizontalScaling(text, token);
+		float hScale = calculateHorizontalScaling(text, token, selectedFont);
 		if (this.debugRender) {
 			LOGGER.trace("put '{}' at baseline {}x{} size:{}, scale:{})",
 					text, leftMargin, baselineY, fontSize, hScale);
@@ -477,9 +499,9 @@ public class ITextProcessor implements IPDFProcessor {
 			// runs back to logical order.
 			text = new StringBuilder(text).reverse().toString();
 		}
-		Text txt = new Text(text).setFont(this.font).setFontSize(fontSize).setHorizontalScaling(hScale);
+		Text txt = new Text(text).setFont(selectedFont).setFontSize(fontSize).setHorizontalScaling(hScale);
 		try {
-			this.document.setFont(this.font);
+			this.document.setFont(selectedFont);
 			TextAlignment align = TextAlignment.LEFT;
 			Paragraph p = new Paragraph(txt);
 			if (token.isRTL()) { // for rtl text token ...
@@ -497,6 +519,25 @@ public class ITextProcessor implements IPDFProcessor {
 		return token;
 	}
 
+	PdfFont selectFont(String text) {
+		return text.codePoints()
+				.filter(Character::isLetter)
+				.filter(cp -> {
+					Character.UnicodeScript script = Character.UnicodeScript.of(cp);
+					return script != Character.UnicodeScript.COMMON
+							&& script != Character.UnicodeScript.INHERITED
+							&& script != Character.UnicodeScript.UNKNOWN;
+				})
+				.findFirst()
+				.stream()
+				.anyMatch(cp -> Character.UnicodeScript.of(cp) == Character.UnicodeScript.ARABIC)
+				? this.arabicFont : this.font;
+	}
+
+	private boolean containsGlyphs(PdfFont font, String text) {
+		return text.codePoints().allMatch(font::containsGlyph);
+	}
+
 	/**
 	 * 
 	 * Critical for PDF/A conformant output since strange Errors
@@ -509,22 +550,26 @@ public class ITextProcessor implements IPDFProcessor {
 	 * @return harmonized String or null
 	 */
 	public String harmonizeText(PDFTextElement token) {
+		return harmonizeText(token, this.font);
+	}
+
+	private String harmonizeText(PDFTextElement token, PdfFont font) {
 		String originalText = token.forPrint();
 		if (!token.isRTL() && !Normalizer.isNormalized(originalText, Normalizer.Form.NFKD)) {
 			originalText = Normalizer.normalize(originalText, Normalizer.Form.NFKD);
 		}
-		String fontLabel = this.font.getFontProgram().getFontNames().toString();
+		String fontLabel = font.getFontProgram().getFontNames().toString();
 		StringBuilder harmonized = new StringBuilder();
-		for (int i = 0; i < originalText.length(); i++) {
-			char c = originalText.charAt(i);
+		for (int i = 0; i < originalText.length();) {
+			int c = originalText.codePointAt(i);
 			if (!font.containsGlyph(c)) {
-				LOGGER.trace("char '{}' of '{}'' not contained in font {}", c, originalText, fontLabel);
+				LOGGER.trace("char '{}' of '{}'' not contained in font {}", Character.toString(c), originalText, fontLabel);
 				if (c == 11799) { // "⸗" Double Oblique Hyphen 0x2E17 (UTF-16)
 					harmonized.append('-');
 				} else if (c == 868) { // " ͤ" Combining Latin Small Letter E
 					if (i == 0) { // believe me, I've seen tokens *starting* with diacriticals
-						LOGGER.error("can't render '{}': starts with '{}' not in font '{}'",
-								originalText, c, fontLabel);
+						LOGGER.debug("can't render '{}': starts with '{}' not in font '{}'",
+								originalText, Character.toString(c), fontLabel);
 						return null;
 					}
 					String prev = originalText.substring(i - 1, i + 1); // replace preceeding base vocal
@@ -536,14 +581,14 @@ public class ITextProcessor implements IPDFProcessor {
 						harmonized.setCharAt(harmonized.length() - 1, 'ü');
 					}
 				} else {
-					LOGGER.debug("can't render '{}': char '{}' not in font '{}'", originalText, c,
+					LOGGER.debug("can't render '{}': char '{}' not in font '{}'", originalText, Character.toString(c),
 							fontLabel);
 					return null;
 				}
 			} else {
-				harmonized.append(c);
+				harmonized.appendCodePoint(c);
 			}
-
+			i += Character.charCount(c);
 		}
 		return harmonized.toString();
 	}
@@ -557,19 +602,15 @@ public class ITextProcessor implements IPDFProcessor {
 	 * @param harmonized text in logical order
 	 * @return shaped text or unshaped fallback
 	 */
-	String shapeRenderable(String harmonized) {
+	private String shapeRenderable(String harmonized, PdfFont font) {
 		String shaped = ArabicShaper.shape(harmonized);
 		if (shaped.equals(harmonized)) {
 			return harmonized;
 		}
-		for (int i = 0; i < shaped.length(); i++) {
-			char c = shaped.charAt(i);
-			if (!Character.isSurrogate(c) && !this.font.containsGlyph(c)) {
-				LOGGER.debug("shaped form '{}' of '{}' not contained in font '{}', resist to unshaped text",
-						String.format("U+%04X", (int) c), shaped,
-						this.font.getFontProgram().getFontNames().toString());
-				return harmonized;
-			}
+		if (!containsGlyphs(font, shaped)) {
+			LOGGER.warn("Shaped text '{}' not contained in font '{}', using unshaped text",
+					shaped, font.getFontProgram().getFontNames().toString());
+			return harmonized;
 		}
 		return shaped;
 	}
@@ -593,6 +634,10 @@ public class ITextProcessor implements IPDFProcessor {
 	}
 
 	float calculateHorizontalScaling(String text, PDFTextElement token) {
+		return calculateHorizontalScaling(text, token, this.font);
+	}
+
+	private float calculateHorizontalScaling(String text, PDFTextElement token, PdfFont font) {
 		
 		// Guard against empty or null text
 		if (text == null || text.isEmpty()) {
@@ -600,7 +645,7 @@ public class ITextProcessor implements IPDFProcessor {
 			LOGGER.warn("Empty or null text for token '{}', skipping scaling", tokenPrint);
 			return 1.0f;
 		}
-		float glyphWidth = this.font.getWidth(text) * .001f * token.getFontSize();
+		float glyphWidth = font.getWidth(text) * .001f * token.getFontSize();
 		
 		
 		// Guard against zero or near-zero glyph width to prevent division-by-zero
@@ -643,14 +688,18 @@ public class ITextProcessor implements IPDFProcessor {
 	}
 
 	public PdfFont loadFont(String path) throws DigitalDerivansException {
+		this.font = createFont(path);
+		return this.font;
+	}
+
+	private PdfFont createFont(String path) throws DigitalDerivansException {
 		try {
 			JarResource tmpResHandler = new JarResource(path);
 			String resPath = tmpResHandler.extract("derivans-tmp-font-", ".ttf");
-			this.font = PdfFontFactory.createFont(resPath, PdfEncodings.IDENTITY_H, EmbeddingStrategy.FORCE_EMBEDDED);
+			return PdfFontFactory.createFont(resPath, PdfEncodings.IDENTITY_H, EmbeddingStrategy.FORCE_EMBEDDED);
 		} catch (IOException e) {
 			throw new DigitalDerivansException(e);
 		}
-		return this.font;
 	}
 
 	private static void checkReadability(File fileDescriptor) throws DigitalDerivansException {

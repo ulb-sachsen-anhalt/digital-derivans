@@ -102,16 +102,16 @@ class TestPDFRahbarOCRWords {
 
 	/**
 	 * 
-	 * Test total length of resultant text including whitespaces
-	 * Differed through times depending on PDF/A or not
-	 * sometimes 1484, 1489, 2306, 2294
+	 * Ignore PDFBox's inferred whitespace and the position annotations
+	 * added by TestHelper, both of which depend on font metrics.
 	 * 
 	 * @throws Exception
 	 */
 	@Test
 	void testWordLevelPage01TextLength() throws Exception {
-		var textPage07 = TestHelper.getTextAsSingleLine(pdfPathWord, 1);
-		assertEquals(2295, textPage07.length());
+		var text = TestHelper.getTextAsSingleLine(pdfPathWord, 1).replaceAll("\\[x:[^\\]]+pt\\]", "");
+		var normalized = java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFKC);
+		assertEquals(1436, normalized.codePoints().filter(c -> !Character.isWhitespace(c)).count());
 	}
 
 }

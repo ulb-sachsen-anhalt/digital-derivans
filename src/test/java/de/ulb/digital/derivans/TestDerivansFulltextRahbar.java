@@ -117,13 +117,15 @@ class TestDerivansFulltextRahbar {
 	/**
 	 * 
 	 * Test total length of resultant text including whitespaces
+	 * Using DejaVu Sans font only renders 1978 characters but
+	 * using Vazirmatn-Regular font renders the full 2003 characters
 	 * 
 	 * @throws Exception
 	 */
 	@Test
 	void testWordLevelPage01TextLength() throws Exception {
 		var textPage07 = TestHelper.getTextAsSingleLine(pdfPathWord, 1);
-		assertEquals(1978, textPage07.length());
+		assertEquals(2003, textPage07.length());
 	}
 
 	@Test
@@ -134,6 +136,8 @@ class TestDerivansFulltextRahbar {
 	/**
 	 * 
 	 * Test total length of resultant text including whitespaces
+	 * Using DejaVu Sans font only renders 1920 characters but
+	 * using Vazirmatn-Regular font renders the full 2276 characters
 	 * 
 	 * Please note:
 	 * test result differs from word level and time: 1614, 1636
@@ -143,6 +147,6 @@ class TestDerivansFulltextRahbar {
 	@Test
 	void testLineLevelPage01TextLength() throws Exception {
 		var textPage07 = TestHelper.getTextAsSingleLine(pdfLines, 1);
-		assertEquals(1920, textPage07.length());
+		assertEquals(2276, textPage07.length());
 	}
 }
