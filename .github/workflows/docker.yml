@@ -48,7 +48,7 @@ jobs:
       - name: Set up JDK 17-LTS
         id: jdk
         if: steps.check_tag.outputs.tag_matches == 'true'
-        uses: actions/setup-java@v1
+        uses: actions/setup-java@v5
         with:
           java-version: 17
 
