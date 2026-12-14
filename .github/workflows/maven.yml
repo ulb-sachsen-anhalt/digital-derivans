@@ -23,7 +23,8 @@ jobs:
     - name: Set up JDK 17-LTS
       uses: actions/setup-java@v5
       with:
-        java-version: 17
+        distribution: 'temurin'
+        java-version: '17'
 
     - name: Test and verify package creation
       run: mvn clean verify

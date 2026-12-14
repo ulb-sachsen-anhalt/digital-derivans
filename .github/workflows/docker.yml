@@ -50,7 +50,8 @@ jobs:
         if: steps.check_tag.outputs.tag_matches == 'true'
         uses: actions/setup-java@v5
         with:
-          java-version: 17
+          distribution: 'temurin'
+          java-version: '17'
 
       - name: maven build
         id: maven_build
