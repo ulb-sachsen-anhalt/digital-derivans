@@ -45,12 +45,12 @@ jobs:
               echo "tag_matches=false" >> $GITHUB_OUTPUT
           fi
 
-      - name: Set up JDK 11-LTS
+      - name: Set up JDK 17-LTS
         id: jdk
         if: steps.check_tag.outputs.tag_matches == 'true'
         uses: actions/setup-java@v1
         with:
-          java-version: 11
+          java-version: 17
 
       - name: maven build
         id: maven_build

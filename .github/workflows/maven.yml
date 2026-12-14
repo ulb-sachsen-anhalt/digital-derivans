@@ -20,10 +20,10 @@ jobs:
     steps:
     - uses: actions/checkout@v2
 
-    - name: Set up JDK 11-LTS
+    - name: Set up JDK 17-LTS
       uses: actions/setup-java@v1
       with:
-        java-version: 11
+        java-version: 17
 
     - name: Test and verify package creation
       run: mvn clean verify
