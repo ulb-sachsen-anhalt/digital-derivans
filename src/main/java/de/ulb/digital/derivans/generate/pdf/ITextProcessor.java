@@ -20,7 +20,6 @@ import org.apache.logging.log4j.Logger;
 import com.itextpdf.io.font.PdfEncodings;
 import com.itextpdf.io.image.ImageDataFactory;
 import com.itextpdf.kernel.colors.Color;
-import com.itextpdf.kernel.colors.DeviceCmyk;
 import com.itextpdf.kernel.colors.DeviceRgb;
 import com.itextpdf.kernel.font.PdfFont;
 import com.itextpdf.kernel.font.PdfFontFactory;
@@ -123,10 +122,12 @@ public class ITextProcessor implements IPDFProcessor {
 	private final Map<String, PDFPage> renderedPages = new HashMap<>();
 
 	// colors in rendering debug modes
-	private final Color dbgColorLine = new DeviceCmyk(1.0f, 1.0f, 0.0f, 0.0f);
-	private final Color dbgColorWord = new DeviceCmyk(0.0f, 1.0f, 1.0f, 0.0f);
-	private final Color dbgColorBase = new DeviceCmyk(0.0f, 0.0f, 1.0f, 0.0f);
+	private final Color dbgColorLine = new DeviceRgb(0.0f, 0.0f, 1.0f);
+	private final Color dbgColorWord = new DeviceRgb(1.0f, 0.0f, 0.0f);
+	private final Color dbgColorBase = new DeviceRgb(1.0f, 1.0f, 0.0f);
 	private final Color dbgColorFont = new DeviceRgb(0.0f, 1.0f, 0.0f);
+	private Color renderOcrColor;
+	private float renderOcrOpacity;
 
 	PDFResult reportDoc = new PDFResult();
 
@@ -137,6 +138,18 @@ public class ITextProcessor implements IPDFProcessor {
 		this.renderLevel = pdfStep.getRenderLevel();
 		this.renderModus = pdfStep.getRenderModus();
 		this.debugRender = pdfStep.getDebugRender();
+		this.renderOcrColor = pdfStep.getRenderOcrColor()
+				.<Color>map(color -> new DeviceRgb(color.getRed(), color.getGreen(), color.getBlue()))
+				.orElse(this.dbgColorFont);
+		this.renderOcrOpacity = pdfStep.getRenderOcrOpacity();
+		if (this.debugRender && this.renderOcrOpacity == 0f) {
+			throw new DigitalDerivansException("Text layer debugging requires render_ocr_opacity greater than 0");
+		}
+		if (this.debugRender && pdfStep.getOptConformance().isPresent()
+				&& determineLevel(pdfStep.getOptConformance().get()) == PdfAConformance.PDF_A_1B
+				&& this.renderOcrOpacity < 1f) {
+			throw new DigitalDerivansException("PDF/A-1 requires render_ocr_opacity to be 1");
+		}
 		this.shapeText = Boolean.TRUE.equals(pdfStep.getShapeText());
 		this.setDpi(pdfStep.getImageDpi());
 		this.derivate = derivate;
@@ -200,7 +213,7 @@ public class ITextProcessor implements IPDFProcessor {
 			PdfWriter writer = new PdfWriter(fos, new WriterProperties()
 					.addXmpMetadata().setPdfVersion(PdfVersion.PDF_1_7));
 			var optConformance = this.pdfStep.getOptConformance();
-			if (optConformance.isPresent() && !this.debugRender) {
+			if (optConformance.isPresent()) {
 				String conformance = optConformance.get();
 				LOGGER.info("set conformance {}", conformance);
 				PdfAConformance conformanceLevel = ITextProcessor
@@ -234,6 +247,7 @@ public class ITextProcessor implements IPDFProcessor {
 			ITextProcessor.checkReadability(fileDescriptor);
 		} catch (PdfAConformanceException confExc) {
 			LOGGER.error("fail to create pdf/a conformant document {}: {}", fileDescriptor, confExc.getMessage());
+			throw new DigitalDerivansException("Failed to create PDF/A conformant document " + fileDescriptor, confExc);
 		} catch (IOException exc) {
 			LOGGER.error(exc);
 			throw new DigitalDerivansException(exc);
@@ -445,24 +459,24 @@ public class ITextProcessor implements IPDFProcessor {
 	 */
 	private PDFTextElement render(PdfCanvas pdfCanvas, PDFTextElement token) {
 		float fontSize = token.getFontSize();
+		var textContent = token.forPrint();
 		if (fontSize < IPDFProcessor.MIN_CHAR_SIZE) {
-			String missedText = token.forPrint();
 			LOGGER.warn("font too small: '{}'(min:{}) resist to render text '{}'", fontSize,
-					IPDFProcessor.MIN_CHAR_SIZE, missedText);
+					IPDFProcessor.MIN_CHAR_SIZE, textContent);
 			return null;
 		}
-		PdfFont selectedFont = selectFont(token.forPrint());
+		PdfFont selectedFont = selectFont(textContent);
 		PdfFont fallbackFont = selectedFont == this.font ? this.arabicFont : this.font;
 		String text = harmonizeText(token, selectedFont);
 		if (text == null) {
 			text = harmonizeText(token, fallbackFont);
 			if (text != null) {
-				LOGGER.warn("Using fallback font for text '{}'", token.forPrint());
+				LOGGER.warn("Using fallback font for text '{}'", textContent);
 				selectedFont = fallbackFont;
 			}
 		}
 		if (text == null) {
-			LOGGER.warn("Cannot render text '{}' with either font", token.forPrint());
+			LOGGER.warn("Cannot render text '{}' with either font", textContent);
 			return token;
 		}
 		if (this.shapeText && token.isRTL()) {
@@ -471,7 +485,7 @@ public class ITextProcessor implements IPDFProcessor {
 				PdfFont otherFont = selectedFont == this.font ? this.arabicFont : this.font;
 				String fallbackText = harmonizeText(token, otherFont);
 				if (fallbackText != null && containsGlyphs(otherFont, ArabicShaper.shape(fallbackText))) {
-					LOGGER.warn("Using fallback font for shaped text '{}'", token.forPrint());
+					LOGGER.warn("Using fallback font for shaped text '{}'", textContent);
 					selectedFont = otherFont;
 					text = fallbackText;
 				}
@@ -503,23 +517,19 @@ public class ITextProcessor implements IPDFProcessor {
 		}
 		Text txt = new Text(text).setFont(selectedFont).setFontSize(fontSize)
 			.setHorizontalScaling(hScale)
-			.setFontColor(this.dbgColorFont, 0.38f);
-		try {
-			this.document.setFont(selectedFont);
-			TextAlignment align = TextAlignment.LEFT;
-			Paragraph p = new Paragraph(txt);
-			if (token.isRTL()) { // for rtl text token ...
-				leftMargin = (float) box.getMaxX(); // ... start render from right
-				align = TextAlignment.RIGHT; // align text from right margin
-				p.setBaseDirection(BaseDirection.RIGHT_TO_LEFT);
-				p.setTextAlignment(align);
-				txt.addStyle(rtlStyle);
-			}
-			this.document.showTextAligned(p, leftMargin, calculateRenderAnchorY(baselineY, fontSize, selectedFont), align);
-			token.setPrinted(true);
-		} catch (PdfAConformanceException pdfAexc) {
-			LOGGER.warn("While rendering {} : {}", text, pdfAexc.getMessage());
+			.setFontColor(this.renderOcrColor, this.renderOcrOpacity);
+		this.document.setFont(selectedFont);
+		TextAlignment align = TextAlignment.LEFT;
+		Paragraph p = new Paragraph(txt);
+		if (token.isRTL()) { // for rtl text token ...
+			leftMargin = (float) box.getMaxX(); // ... start render from right
+			align = TextAlignment.RIGHT; // align text from right margin
+			p.setBaseDirection(BaseDirection.RIGHT_TO_LEFT);
+			p.setTextAlignment(align);
+			txt.addStyle(rtlStyle);
 		}
+		this.document.showTextAligned(p, leftMargin, calculateRenderAnchorY(baselineY, fontSize, selectedFont), align);
+		token.setPrinted(true);
 		return token;
 	}
 

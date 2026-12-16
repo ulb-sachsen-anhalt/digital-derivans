@@ -86,6 +86,7 @@ class TestPDFSyntheticWesteuropeLines {
 		pdfStep1.setRenderLevel(DefaultConfiguration.DEFAULT_RENDER_LEVEL);
 		pdfStep1.setConformance("PDF/A-1B");
 		pdfStep1.setDebugRender(true);
+		pdfStep1.setRenderOcrOpacity("1");
 		pdfStep1.setPathPDF(outputLinePath);
 		GeneratorPDF generatorLine = new GeneratorPDF();
 		generatorLine.setDerivate(testDerivate);

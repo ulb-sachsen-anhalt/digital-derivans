@@ -3,8 +3,10 @@ package de.ulb.digital.derivans.config;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.Color;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -15,7 +17,9 @@ import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.kohsuke.args4j.CmdLineParser;
 
+import de.ulb.digital.derivans.DigitalDerivansException;
 import de.ulb.digital.derivans.TestHelper;
 import de.ulb.digital.derivans.TestResource;
 import de.ulb.digital.derivans.IDerivans;
@@ -360,5 +364,72 @@ public class TestDerivansConfiguration {
 		assertEquals(2, dSteps.size());
 		DerivateStepPDF pdfStep = (DerivateStepPDF) dSteps.get(1);
 		assertTrue(pdfStep.getShapeText());
+	}
+
+	@Test
+	void testOcrColorConfigurationAndCliOverride(@TempDir Path tempDir) throws Exception {
+		Path config = tempDir.resolve("color.ini");
+		Files.writeString(config, "[derivate_01]\ninput_dir = MAX\noutput_dir = .\n"
+				+ "output_type = pdf\nrender_ocr_color = 00ff7F\n");
+		DerivansParameter params = new DerivansParameter();
+		new CmdLineParser(params, params.getProperties()).parseArgument(
+				tempDir.toString(), "--config-path", config.toString());
+
+		DerivateStepPDF fromFile = (DerivateStepPDF) new DerivansConfiguration(params).getDerivateSteps().get(0);
+		assertEquals(new Color(0, 255, 127), fromFile.getRenderOcrColor().orElseThrow());
+
+		DerivansParameter override = new DerivansParameter();
+		new CmdLineParser(override, override.getProperties()).parseArgument(
+				tempDir.toString(), "--config-path", config.toString(), "--render-ocr-color", "123456");
+		DerivateStepPDF fromCli = (DerivateStepPDF) new DerivansConfiguration(override).getDerivateSteps().get(0);
+		assertEquals(new Color(0x12, 0x34, 0x56), fromCli.getRenderOcrColor().orElseThrow());
+	}
+
+	@Test
+	void testInvalidOcrColorRejected(@TempDir Path tempDir) throws Exception {
+		Path config = tempDir.resolve("color.ini");
+		Files.writeString(config, "[derivate_01]\ninput_dir = MAX\noutput_dir = .\n"
+				+ "output_type = pdf\nrender_ocr_color = invalid\n");
+		DerivansParameter params = new DerivansParameter();
+		params.setPathConfig(config);
+		assertThrows(DigitalDerivansException.class, () -> new DerivansConfiguration(params));
+
+		Files.writeString(config, "[derivate_01]\ninput_dir = MAX\noutput_dir = .\noutput_type = pdf\n");
+		params.setRenderOcrColor("12345");
+		assertThrows(DigitalDerivansException.class, () -> new DerivansConfiguration(params));
+	}
+
+	@Test
+	void testOcrOpacityConfigurationAndCliOverride(@TempDir Path tempDir) throws Exception {
+		Path config = tempDir.resolve("opacity.ini");
+		Files.writeString(config, "[derivate_01]\ninput_dir = MAX\noutput_dir = .\n"
+				+ "output_type = pdf\nrender_ocr_opacity = 0.75\n");
+		DerivansParameter params = new DerivansParameter();
+		new CmdLineParser(params, params.getProperties()).parseArgument(
+				tempDir.toString(), "--config-path", config.toString());
+		DerivateStepPDF fromFile = (DerivateStepPDF) new DerivansConfiguration(params).getDerivateSteps().get(0);
+		assertEquals(0.75f, fromFile.getRenderOcrOpacity());
+
+		DerivansParameter override = new DerivansParameter();
+		new CmdLineParser(override, override.getProperties()).parseArgument(
+				tempDir.toString(), "--config-path", config.toString(), "--render-ocr-opacity", "0.25");
+		DerivateStepPDF fromCli = (DerivateStepPDF) new DerivansConfiguration(override).getDerivateSteps().get(0);
+		assertEquals(0.25f, fromCli.getRenderOcrOpacity());
+	}
+
+	@Test
+	void testInvalidOcrOpacityRejected(@TempDir Path tempDir) throws Exception {
+		Path config = tempDir.resolve("opacity.ini");
+		Files.writeString(config, "[derivate_01]\ninput_dir = MAX\noutput_dir = .\n"
+				+ "output_type = pdf\nrender_ocr_opacity = invalid\n");
+		DerivansParameter params = new DerivansParameter();
+		params.setPathConfig(config);
+		assertThrows(DigitalDerivansException.class, () -> new DerivansConfiguration(params));
+
+		Files.writeString(config, "[derivate_01]\ninput_dir = MAX\noutput_dir = .\noutput_type = pdf\n");
+		for (String invalid : List.of("-0.01", "1.01", "NaN", "Infinity")) {
+			params.setRenderOcrOpacity(invalid);
+			assertThrows(DigitalDerivansException.class, () -> new DerivansConfiguration(params), invalid);
+		}
 	}
 }

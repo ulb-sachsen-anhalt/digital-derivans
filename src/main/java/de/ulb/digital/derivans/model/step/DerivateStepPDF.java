@@ -1,10 +1,12 @@
 package de.ulb.digital.derivans.model.step;
 
+import java.awt.Color;
 import java.nio.file.Path;
 import java.util.Optional;
 
 import de.ulb.digital.derivans.config.DefaultConfiguration;
 import de.ulb.digital.derivans.config.TypeConfiguration;
+import de.ulb.digital.derivans.DigitalDerivansException;
 import de.ulb.digital.derivans.DigitalDerivansRuntimeException;
 import de.ulb.digital.derivans.IDerivans;
 import de.ulb.digital.derivans.model.DigitalType;
@@ -24,6 +26,8 @@ public class DerivateStepPDF extends DerivateStep {
 	private Boolean shapeText = Boolean.FALSE;
 	private TypeConfiguration renderLevel = DefaultConfiguration.DEFAULT_RENDER_LEVEL;
 	private TypeConfiguration renderModus = DefaultConfiguration.DEFAULT_RENDER_VISIBILTY;
+	private Optional<Color> renderOcrColor = Optional.empty();
+	private float renderOcrOpacity = 0.38f;
 	private String author = IDerivans.UNKNOWN;
 	private String title = IDerivans.UNKNOWN;
 	private String publicationYear = IDerivans.UNKNOWN;
@@ -79,6 +83,40 @@ public class DerivateStepPDF extends DerivateStep {
 
 	public void setRenderModus(TypeConfiguration modus) {
 		this.renderModus = modus;
+	}
+
+	public Optional<Color> getRenderOcrColor() {
+		return renderOcrColor;
+	}
+
+	public void setRenderOcrColor(String color) throws DigitalDerivansException {
+		if (color == null || !color.matches("[0-9a-fA-F]{6}")) {
+			throw new DigitalDerivansException("Invalid render_ocr_color '" + color
+					+ "': expected six hexadecimal RGB digits (RRGGBB)");
+		}
+		this.renderOcrColor = Optional.of(new Color(Integer.parseInt(color, 16)));
+	}
+
+	public float getRenderOcrOpacity() {
+		return renderOcrOpacity;
+	}
+
+	public void setRenderOcrOpacity(String opacity) throws DigitalDerivansException {
+		if (opacity == null) {
+			throw new DigitalDerivansException("Invalid render_ocr_opacity 'null': expected a number between 0 and 1");
+		}
+		float value;
+		try {
+			value = Float.parseFloat(opacity);
+		} catch (NumberFormatException e) {
+			throw new DigitalDerivansException("Invalid render_ocr_opacity '" + opacity
+					+ "': expected a number between 0 and 1", e);
+		}
+		if (!Float.isFinite(value) || value < 0f || value > 1f) {
+			throw new DigitalDerivansException("Invalid render_ocr_opacity '" + opacity
+					+ "': expected a number between 0 and 1");
+		}
+		this.renderOcrOpacity = value;
 	}
 
 	/**

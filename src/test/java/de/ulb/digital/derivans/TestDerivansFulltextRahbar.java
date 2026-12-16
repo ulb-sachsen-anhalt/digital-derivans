@@ -92,7 +92,7 @@ class TestDerivansFulltextRahbar {
 		DerivansParameter dParams = new DerivansParameter();
 		dParams.setPathInput(workDir);
 		dParams.setPathConfig(configDir.resolve("derivans_ulb_odem.ini"));
-		dParams.setDebugPdfRender(true);
+		dParams.setDebugTextLayer(true);
 		DerivansConfiguration dConf = new DerivansConfiguration(dParams);
 		int maximal = 2339; // scale A4 with 200 DPI
 		((DerivateStepImage) dConf.getDerivateSteps().get(0)).setMaximal(maximal);

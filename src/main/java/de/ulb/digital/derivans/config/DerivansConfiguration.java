@@ -119,11 +119,29 @@ public class DerivansConfiguration {
 	 * 
 	 * @param params
 	 */
-	private void processOptParameters(DerivansParameter params) {
+	private void processOptParameters(DerivansParameter params) throws DigitalDerivansException {
 		// determine if debug render for PDF desired
 		var pdfStep = this.firstStepByClazz("DerivateStepPDF");
-		if (Boolean.TRUE.equals(params.isDebugPdfRender())) {
-			pdfStep.ifPresent(step -> ((DerivateStepPDF) step).setDebugRender(Boolean.TRUE));
+		if (params.isDebugTextLayer()) {
+			if (pdfStep.isPresent()) {
+				((DerivateStepPDF) pdfStep.get()).setDebugRender(Boolean.TRUE);
+			} else {
+				LOGGER.warn("cannot debug text layer - no PDF step present");
+			}
+		}
+		if (params.getRenderOcrColor() != null) {
+			if (pdfStep.isPresent()) {
+				((DerivateStepPDF) pdfStep.get()).setRenderOcrColor(params.getRenderOcrColor());
+			} else {
+				LOGGER.warn("refuse to set OCR color - no PDF step present");
+			}
+		}
+		if (params.getRenderOcrOpacity() != null) {
+			if (pdfStep.isPresent()) {
+				((DerivateStepPDF) pdfStep.get()).setRenderOcrOpacity(params.getRenderOcrOpacity());
+			} else {
+				LOGGER.warn("refuse to set OCR opacity - no PDF step present");
+			}
 		}
 		// take care of different initial image directory/group
 		var firstStep = this.derivateSteps.get(0);
@@ -392,12 +410,20 @@ public class DerivansConfiguration {
 			LOGGER.debug("set render text level '{}'", optRenderLvl.get());
 			step.setRenderLevel(TypeConfiguration.get(optRenderLvl.get()));
 		}
-		// on which level optional text to render: per word, per line ... ?
+		// whether to show up optional text or keep it invisible
 		String keyPdfRenderVis = section + ".render_text_visibility";
 		Optional<String> optRenderVis = extractValue(conf, keyPdfRenderVis, String.class);
 		if (optRenderVis.isPresent()) {
 			LOGGER.debug("set render text visibility '{}'", optRenderVis.get());
 			step.setRenderModus(TypeConfiguration.get(optRenderVis.get()));
+		}
+		Optional<String> optOcrColor = extractValue(conf, section + ".render_ocr_color", String.class);
+		if (optOcrColor.isPresent()) {
+			step.setRenderOcrColor(optOcrColor.get());
+		}
+		Optional<String> optOcrOpacity = extractValue(conf, section + ".render_ocr_opacity", String.class);
+		if (optOcrOpacity.isPresent()) {
+			step.setRenderOcrOpacity(optOcrOpacity.get());
 		}
 		// optional contextual shaping for arabic script (presentation forms)
 		String keyPdfRenderShaping = section + ".render_text_shaping";

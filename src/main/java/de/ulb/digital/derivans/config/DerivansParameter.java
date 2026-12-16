@@ -44,10 +44,14 @@ public class DerivansParameter {
 			"(default: '" + IDerivans.FULLTEXT_DIR + "').\n")
 	private String ocr;
 
-	@Option(name = "-d", aliases = {
-			"--debug-pdf-render" }, required = false, usage = "Render PDF-Layers for debugging if OCR-Data present.\n" +
-					"(default: false)")
-	private Boolean debugPdfRender;
+	@Option(name = "--debug-text-layer", usage = "Show OCR text, bounding boxes and baselines for debugging.")
+	private boolean debugTextLayer;
+
+	@Option(name = "--render-ocr-color", usage = "OCR text color as six hexadecimal RGB digits (RRGGBB).")
+	private String renderOcrColor;
+
+	@Option(name = "--render-ocr-opacity", usage = "OCR text opacity between 0 (transparent) and 1 (opaque).")
+	private String renderOcrOpacity;
 
 	@Option(name = "-n", aliases = { "--name-pdf" }, required = false, usage = "Name resulting PDF.\n" +
 			"Determine name of resulting PDF-file, if created by current workflow.\n" +
@@ -114,12 +118,28 @@ public class DerivansParameter {
 		this.namePDF = namePDF;
 	}
 
-	public Boolean isDebugPdfRender() {
-		return debugPdfRender != null;
+	public boolean isDebugTextLayer() {
+		return debugTextLayer;
 	}
 
-	public void setDebugPdfRender(boolean isRequired) {
-		this.debugPdfRender = isRequired;
+	public void setDebugTextLayer(boolean debugTextLayer) {
+		this.debugTextLayer = debugTextLayer;
+	}
+
+	public String getRenderOcrColor() {
+		return renderOcrColor;
+	}
+
+	public void setRenderOcrColor(String renderOcrColor) {
+		this.renderOcrColor = renderOcrColor;
+	}
+
+	public String getRenderOcrOpacity() {
+		return renderOcrOpacity;
+	}
+
+	public void setRenderOcrOpacity(String renderOcrOpacity) {
+		this.renderOcrOpacity = renderOcrOpacity;
 	}
 
 	public Path getPathFooter(){

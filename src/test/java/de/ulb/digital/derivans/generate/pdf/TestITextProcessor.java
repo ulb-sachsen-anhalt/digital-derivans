@@ -1,6 +1,7 @@
 package de.ulb.digital.derivans.generate.pdf;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -8,9 +9,11 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.geom.Rectangle2D;
+import java.awt.image.BufferedImage;
 import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,6 +24,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.kohsuke.args4j.CmdLineParser;
 import org.verapdf.gf.foundry.VeraGreenfieldFoundryProvider;
 import org.verapdf.pdfa.Foundries;
 import org.verapdf.pdfa.flavours.PDFAFlavour;
@@ -32,17 +36,25 @@ import com.itextpdf.kernel.pdf.PdfOutputIntent;
 import com.itextpdf.kernel.pdf.PdfReader;
 import com.itextpdf.kernel.pdf.PdfWriter;
 import com.itextpdf.kernel.pdf.canvas.PdfCanvas;
+import com.itextpdf.kernel.pdf.canvas.PdfCanvasConstants;
 import com.itextpdf.kernel.pdf.canvas.parser.EventType;
 import com.itextpdf.kernel.pdf.canvas.parser.PdfCanvasProcessor;
 import com.itextpdf.kernel.pdf.canvas.parser.PdfTextExtractor;
 import com.itextpdf.kernel.pdf.canvas.parser.data.IEventData;
+import com.itextpdf.kernel.pdf.canvas.parser.data.PathRenderInfo;
 import com.itextpdf.kernel.pdf.canvas.parser.data.TextRenderInfo;
 import com.itextpdf.kernel.pdf.canvas.parser.listener.IEventListener;
 import com.itextpdf.layout.Document;
 import com.itextpdf.pdfa.PdfADocument;
 
 import de.ulb.digital.derivans.DigitalDerivansException;
+import de.ulb.digital.derivans.TestHelper;
+import de.ulb.digital.derivans.config.DerivansConfiguration;
+import de.ulb.digital.derivans.config.DerivansParameter;
 import de.ulb.digital.derivans.model.DerivateMD;
+import de.ulb.digital.derivans.model.DerivateFS;
+import de.ulb.digital.derivans.model.DerivateStruct;
+import de.ulb.digital.derivans.model.DigitalPage;
 import de.ulb.digital.derivans.model.pdf.PDFTextElement;
 import de.ulb.digital.derivans.model.step.DerivateStepPDF;
 
@@ -233,6 +245,175 @@ class TestITextProcessor {
 		assertTrue(fonts.get(4).contains("DejaVuSans"), fonts.toString());
 		assertTrue(fonts.get(5).contains("Vazirmatn"), fonts.toString());
 		assertTrue(fonts.get(6).contains("DejaVuSans"), fonts.toString());
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "default, 0, 1, 0", "123456, 0.070588, 0.203922, 0.337255" })
+	void testRenderedOcrColor(String color, float red, float green, float blue, @TempDir Path tempDir)
+			throws Exception {
+		DerivateStepPDF step = new DerivateStepPDF(".", ".");
+		if (!"default".equals(color)) {
+			Path config = tempDir.resolve("color.ini");
+			Files.writeString(config, "[derivate_01]\ninput_dir = MAX\noutput_dir = .\noutput_type = pdf\n");
+			DerivansParameter params = new DerivansParameter();
+			new CmdLineParser(params, params.getProperties()).parseArgument(tempDir.toString(),
+					"--config-path", config.toString(), "--render-ocr-color", color);
+			step = (DerivateStepPDF) new DerivansConfiguration(params).getDerivateSteps().get(0);
+		}
+		ITextProcessor processor = new ITextProcessor();
+		processor.init(step, new DerivateMD(Path.of("src/test/resources/mets/kitodo2/319696111.xml")));
+		Path pdfPath = tempDir.resolve("color.pdf");
+		try (PdfDocument pdf = new PdfDocument(new PdfWriter(pdfPath.toString()));
+				Document document = new Document(pdf)) {
+			pdf.addNewPage(new PageSize(600, 200));
+			setAccessibleField(processor, "document", document);
+			setAccessibleField(processor, "pdfDocument", pdf);
+			renderToken(processor, pdf, "hello", 20);
+		}
+
+		List<float[]> colors = new ArrayList<>();
+		try (PdfDocument pdf = new PdfDocument(new PdfReader(pdfPath.toString()))) {
+			new PdfCanvasProcessor(new IEventListener() {
+				@Override
+				public void eventOccurred(IEventData data, EventType type) {
+					colors.add(((TextRenderInfo) data).getFillColor().getColorValue());
+				}
+
+				@Override
+				public Set<EventType> getSupportedEvents() {
+					return Set.of(EventType.RENDER_TEXT);
+				}
+			}).processPageContent(pdf.getPage(1));
+		}
+		assertEquals(1, colors.size());
+		assertArrayEquals(new float[] { red, green, blue }, colors.get(0), 0.001f);
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "default, 0.38", "0, 0", "0.73, 0.73", "1, 1" })
+	void testRenderedOcrOpacity(String opacity, float expected, @TempDir Path tempDir) throws Exception {
+		DerivateStepPDF step = new DerivateStepPDF(".", ".");
+		if (!"default".equals(opacity)) {
+			Path config = tempDir.resolve("opacity.ini");
+			Files.writeString(config, "[derivate_01]\ninput_dir = MAX\noutput_dir = .\n"
+					+ "output_type = pdf\nrender_ocr_opacity = 0.5\n");
+			DerivansParameter params = new DerivansParameter();
+			new CmdLineParser(params, params.getProperties()).parseArgument(tempDir.toString(),
+					"--config-path", config.toString(), "--render-ocr-opacity", opacity);
+			step = (DerivateStepPDF) new DerivansConfiguration(params).getDerivateSteps().get(0);
+		}
+		ITextProcessor processor = new ITextProcessor();
+		processor.init(step, new DerivateMD(Path.of("src/test/resources/mets/kitodo2/319696111.xml")));
+		Path pdfPath = tempDir.resolve("opacity.pdf");
+		try (PdfDocument pdf = new PdfDocument(new PdfWriter(pdfPath.toString()));
+				Document document = new Document(pdf)) {
+			pdf.addNewPage(new PageSize(600, 200));
+			setAccessibleField(processor, "document", document);
+			setAccessibleField(processor, "pdfDocument", pdf);
+			renderToken(processor, pdf, "hello", 20);
+		}
+
+		List<Float> opacities = new ArrayList<>();
+		try (PdfDocument pdf = new PdfDocument(new PdfReader(pdfPath.toString()))) {
+			new PdfCanvasProcessor(new IEventListener() {
+				@Override
+				public void eventOccurred(IEventData data, EventType type) {
+					opacities.add(((TextRenderInfo) data).getGraphicsState().getFillOpacity());
+				}
+
+				@Override
+				public Set<EventType> getSupportedEvents() {
+					return Set.of(EventType.RENDER_TEXT);
+				}
+			}).processPageContent(pdf.getPage(1));
+		}
+		assertEquals(1, opacities.size());
+		assertEquals(expected, opacities.get(0), 0.001f);
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "false, line, PDF/A-2B, 0.6", "true, line, PDF/A-2B, 0.6",
+			"true, word, PDF/A-2B, 0.6", "true, line, PDF/A-1B, 1" })
+	void testDebugTextLayerPdf(boolean debug, String level, String conformance, float opacity, @TempDir Path tempDir)
+			throws Exception {
+		Path config = tempDir.resolve("debug.ini");
+		Files.writeString(config, "[derivate_01]\ninput_dir = MAX\noutput_dir = .\noutput_type = pdf\n"
+				+ "pdf_conformance = " + conformance + "\nrender_text_level = " + level
+				+ "\nrender_ocr_color = CC0080\nrender_ocr_opacity = " + opacity + "\n");
+		DerivansParameter params = new DerivansParameter();
+		CmdLineParser parser = new CmdLineParser(params, params.getProperties());
+		if (debug) {
+			parser.parseArgument(tempDir.toString(), "--config-path", config.toString(), "--debug-text-layer");
+		} else {
+			parser.parseArgument(tempDir.toString(), "--config-path", config.toString());
+		}
+		DerivateStepPDF step = (DerivateStepPDF) new DerivansConfiguration(params).getDerivateSteps().get(0);
+		assertEquals(debug, step.getDebugRender());
+
+		Path images = Files.createDirectory(tempDir.resolve("MAX"));
+		Path image = images.resolve("page.jpg");
+		TestHelper.writeImage(image, 575, 800, BufferedImage.TYPE_3BYTE_BGR, "JPG");
+		DigitalPage page = new DigitalPage("page", 1, image);
+		page.setOcrData(TestHelper.italianOCR());
+		DerivateStruct structure = new DerivateStruct(1, "page");
+		structure.getPages().add(page);
+		DerivateFS derivate = new DerivateFS(tempDir);
+		derivate.setStructure(structure);
+		ITextProcessor processor = new ITextProcessor();
+		processor.setStructure(structure);
+		processor.init(step, derivate);
+		Path pdfPath = tempDir.resolve("debug.pdf");
+		processor.write(pdfPath.toFile());
+
+		List<Integer> textModes = new ArrayList<>();
+		List<Integer> strokeOperations = new ArrayList<>();
+		try (PdfDocument pdf = new PdfDocument(new PdfReader(pdfPath.toString()))) {
+			new PdfCanvasProcessor(new IEventListener() {
+				@Override
+				public void eventOccurred(IEventData data, EventType type) {
+					if (type == EventType.RENDER_TEXT) {
+						TextRenderInfo info = (TextRenderInfo) data;
+						textModes.add(info.getTextRenderMode());
+						assertArrayEquals(new float[] { 0.8f, 0f, 128f / 255 }, info.getFillColor().getColorValue(), 0.001f);
+						assertEquals(opacity, info.getGraphicsState().getFillOpacity(), 0.001f);
+					} else if ((((PathRenderInfo) data).getOperation() & PathRenderInfo.STROKE) != 0) {
+						strokeOperations.add(1);
+					}
+				}
+
+				@Override
+				public Set<EventType> getSupportedEvents() {
+					return Set.of(EventType.RENDER_TEXT, EventType.RENDER_PATH);
+				}
+			}).processPageContent(pdf.getPage(1));
+		}
+		assertFalse(textModes.isEmpty());
+		int expectedMode = debug ? PdfCanvasConstants.TextRenderingMode.FILL
+				: PdfCanvasConstants.TextRenderingMode.INVISIBLE;
+		assertTrue(textModes.stream().allMatch(mode -> mode == expectedMode));
+		assertTrue(debug ? strokeOperations.size() >= textModes.size() * 2 : strokeOperations.isEmpty());
+
+		VeraGreenfieldFoundryProvider.initialise();
+		PDFAFlavour flavour = PDFAFlavour.fromString(conformance.endsWith("1B") ? "1b" : "2b");
+		try (InputStream input = Files.newInputStream(pdfPath);
+				var pdfParser = Foundries.defaultInstance().createParser(input, flavour)) {
+			assertTrue(Foundries.defaultInstance().createValidator(flavour, false).validate(pdfParser).isCompliant());
+		}
+	}
+
+	@Test
+	void testDebugTextLayerRejectsIncompatibleOpacity() throws Exception {
+		DerivateStepPDF step = new DerivateStepPDF(".", ".");
+		step.setDebugRender(true);
+		step.setRenderOcrOpacity("0");
+		ITextProcessor processor = new ITextProcessor();
+		DerivateMD derivate = new DerivateMD(Path.of("src/test/resources/mets/kitodo2/319696111.xml"));
+		assertThrows(DigitalDerivansException.class, () -> processor.init(step, derivate));
+		step.setRenderOcrOpacity("0.5");
+		step.setConformance("PDF/A-1B");
+		assertThrows(DigitalDerivansException.class, () -> processor.init(step, derivate));
+		step.setRenderOcrOpacity("1");
+		assertDoesNotThrow(() -> processor.init(step, derivate));
 	}
 
 	@Test
