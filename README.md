@@ -213,6 +213,11 @@ PDF:
 * `metadata_keywords`: enrich keywords
 * `enrich_pdf_metadata` : if PDF shall be enriched into METS/MODS (default: `True`)
 * `mods_identifier_xpath` : if not set, use `mods:recordIdentifier` from primary MODS
+* `debug_text_layer` : show OCR text, bounding boxes, and baselines (default: `false`).
+* `debug_text_layer_color` : OCR text color as six hexadecimal RGB digits, e.g. `FF00FF` (default: `00FF00`).
+  The color is visible only when OCR text is shown.
+* `debug_text_layer_opacity` : OCR text opacity from `0` (transparent) to `1` (opaque), default `0.38`.
+  _Please note_: PDF/A-1 does not permit opacity below `1`, including for invisible OCR text.
 
 ### Minimal working Example
 
@@ -253,7 +258,10 @@ METS/MODS-file with sub directories for images and OCR-data, if using metadata.
 Additionally, one can also provide via CLI
 
 * `-c` path to custom configuration INI-file
-* `-d` flag to turn on rendering of boxes and text if using OCR input
+* `--debug-text-layer` shows OCR text, bounding boxes, and baselines. Text uses the configured color and
+  opacity, which must be greater than `0`. PDF/A conformance remains enabled when configured; use opacity `1` for PDF/A-1.
+* `--render-ocr-color RRGGBB` overrides the configured OCR text color for the first PDF step
+* `--render-ocr-opacity VALUE` overrides the configured OCR text opacity for the first PDF step
 * `-n` set custom name for resulting PDF
 * set labels for OCR and input-image (will overwrite configuration)  
   If metadata present, both will be used as filegroup names;
@@ -281,6 +289,10 @@ To overcome `javax.imageio` errors, it's recommended to fix them using an extern
 ### PDF Generation
 
 * If Derivans is called from within the project folder, the resulting pdf will be called `..pdf`.
+* The OCR text layer uses Vazirmatn when the first script-specific letter of a rendered word or line uses Arabic script,
+  and DejaVu Sans otherwise. If the preferred font lacks glyphs, the other font is tried.
+  Selection does not identify a language or split mixed-script text into runs; it does not change RTL or shaping behavior.
+  PDF text extractors may infer different whitespace or reading order when font metrics change.
 * iText PDF-Library limits the maximal page dimension to 14400 px (
   weight/height, [Configured max dimension fails for very large Images](https://github.com/ulb-sachsen-anhalt/digital-derivans/issues/16)).
   This may cause trouble if one needs to generate PDF for very large prints like maps, deeds or scrolls.
@@ -295,3 +307,4 @@ nor any other METS which contains extended XML-features like inline namespace de
 This project's source code is licensed under terms of the [MIT license](https://opensource.org/licenses/MIT).
 
 NOTE: This project depends on components that may use different license terms.
+Vazirmatn is distributed under the [SIL Open Font License 1.1](src/main/resources/ttf/Vazirmatn-OFL.txt).
