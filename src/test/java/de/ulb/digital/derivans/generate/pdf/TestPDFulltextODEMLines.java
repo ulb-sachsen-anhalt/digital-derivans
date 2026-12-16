@@ -63,7 +63,7 @@ class TestPDFulltextODEMLines {
 		DerivateStepPDF pdfStep = new DerivateStepPDF(TestHelper.ULB_MAX_PATH.toString(), workDir.toString());
 		pdfStep.setImageDpi(300);
 		pdfStep.setRenderLevel(TypeConfiguration.RENDER_LEVEL_LINE);
-		// pdfStep.setDebugRender(true);
+		pdfStep.setDebugRender(true);
 		pdfStep.setConformance("PDF/A-2A");
 		pdfStep.setInputDir(IDerivans.IMAGE_DIR_MAX);
 		pdfStep.setOutputDir(".");

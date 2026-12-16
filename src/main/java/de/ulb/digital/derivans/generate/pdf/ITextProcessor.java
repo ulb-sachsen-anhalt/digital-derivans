@@ -21,6 +21,7 @@ import com.itextpdf.io.font.PdfEncodings;
 import com.itextpdf.io.image.ImageDataFactory;
 import com.itextpdf.kernel.colors.Color;
 import com.itextpdf.kernel.colors.DeviceCmyk;
+import com.itextpdf.kernel.colors.DeviceRgb;
 import com.itextpdf.kernel.font.PdfFont;
 import com.itextpdf.kernel.font.PdfFontFactory;
 import com.itextpdf.kernel.font.PdfFontFactory.EmbeddingStrategy;
@@ -121,10 +122,11 @@ public class ITextProcessor implements IPDFProcessor {
 
 	private final Map<String, PDFPage> renderedPages = new HashMap<>();
 
-	// colors in debug mode
+	// colors in rendering debug modes
 	private final Color dbgColorLine = new DeviceCmyk(1.0f, 1.0f, 0.0f, 0.0f);
 	private final Color dbgColorWord = new DeviceCmyk(0.0f, 1.0f, 1.0f, 0.0f);
 	private final Color dbgColorBase = new DeviceCmyk(0.0f, 0.0f, 1.0f, 0.0f);
+	private final Color dbgColorFont = new DeviceRgb(0.0f, 1.0f, 0.0f);
 
 	PDFResult reportDoc = new PDFResult();
 
@@ -499,7 +501,9 @@ public class ITextProcessor implements IPDFProcessor {
 			// runs back to logical order.
 			text = new StringBuilder(text).reverse().toString();
 		}
-		Text txt = new Text(text).setFont(selectedFont).setFontSize(fontSize).setHorizontalScaling(hScale);
+		Text txt = new Text(text).setFont(selectedFont).setFontSize(fontSize)
+			.setHorizontalScaling(hScale)
+			.setFontColor(this.dbgColorFont, 0.38f);
 		try {
 			this.document.setFont(selectedFont);
 			TextAlignment align = TextAlignment.LEFT;
