@@ -22,12 +22,11 @@ public class DerivateStepPDF extends DerivateStep {
 
 	protected boolean enrichMetadata = true;
 	private int imageDpi = DefaultConfiguration.DEFAULT_IMAGE_DPI;
-	private Boolean debugRender = Boolean.FALSE;
+	private TypeConfiguration renderTextLevel = DefaultConfiguration.DEFAULT_RENDER_LEVEL;
 	private Boolean shapeText = Boolean.FALSE;
-	private TypeConfiguration renderLevel = DefaultConfiguration.DEFAULT_RENDER_LEVEL;
-	private TypeConfiguration renderModus = DefaultConfiguration.DEFAULT_RENDER_VISIBILTY;
-	private Optional<Color> renderOcrColor = Optional.empty();
-	private float renderOcrOpacity = 0.38f;
+	private Boolean debugTextLayer = Boolean.FALSE;
+	private Optional<Color> debugTextLayerFontColor = Optional.empty();
+	private float debugTextLayerOpacity = 0.38f;
 	private String author = IDerivans.UNKNOWN;
 	private String title = IDerivans.UNKNOWN;
 	private String publicationYear = IDerivans.UNKNOWN;
@@ -61,47 +60,39 @@ public class DerivateStepPDF extends DerivateStep {
 		this.imageDpi = imageDpi;
 	}
 
-	public Boolean getDebugRender() {
-		return debugRender;
+	public TypeConfiguration getRenderTextLevel() {
+		return this.renderTextLevel;
 	}
 
-	public void setDebugRender(Boolean debugRender) {
-		this.debugRender = debugRender;
+	public void setRenderTextLevel(TypeConfiguration level) {
+		this.renderTextLevel = level;
 	}
 
-	public TypeConfiguration getRenderLevel() {
-		return this.renderLevel;
+	public Boolean getDebugTextLayer() {
+		return debugTextLayer;
 	}
 
-	public void setRenderLevel(TypeConfiguration level) {
-		this.renderLevel = level;
+	public void setDebugTextLayer(Boolean debugRender) {
+		this.debugTextLayer = debugRender;
 	}
 
-	public TypeConfiguration getRenderModus() {
-		return this.renderModus;
+	public Optional<Color> getDebugTextLayerFontColor() {
+		return debugTextLayerFontColor;
 	}
 
-	public void setRenderModus(TypeConfiguration modus) {
-		this.renderModus = modus;
-	}
-
-	public Optional<Color> getRenderOcrColor() {
-		return renderOcrColor;
-	}
-
-	public void setRenderOcrColor(String color) throws DigitalDerivansException {
+	public void setDebugTextLayerFontColor(String color) throws DigitalDerivansException {
 		if (color == null || !color.matches("[0-9a-fA-F]{6}")) {
 			throw new DigitalDerivansException("Invalid render_ocr_color '" + color
 					+ "': expected six hexadecimal RGB digits (RRGGBB)");
 		}
-		this.renderOcrColor = Optional.of(new Color(Integer.parseInt(color, 16)));
+		this.debugTextLayerFontColor = Optional.of(new Color(Integer.parseInt(color, 16)));
 	}
 
-	public float getRenderOcrOpacity() {
-		return renderOcrOpacity;
+	public float getDebugTextLayerOpacity() {
+		return debugTextLayerOpacity;
 	}
 
-	public void setRenderOcrOpacity(String opacity) throws DigitalDerivansException {
+	public void setDebugTextLayerOpacity(String opacity) throws DigitalDerivansException {
 		if (opacity == null) {
 			throw new DigitalDerivansException("Invalid render_ocr_opacity 'null': expected a number between 0 and 1");
 		}
@@ -116,7 +107,7 @@ public class DerivateStepPDF extends DerivateStep {
 			throw new DigitalDerivansException("Invalid render_ocr_opacity '" + opacity
 					+ "': expected a number between 0 and 1");
 		}
-		this.renderOcrOpacity = value;
+		this.debugTextLayerOpacity = value;
 	}
 
 	/**

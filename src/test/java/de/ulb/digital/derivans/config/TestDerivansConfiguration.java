@@ -370,26 +370,26 @@ public class TestDerivansConfiguration {
 	void testOcrColorConfigurationAndCliOverride(@TempDir Path tempDir) throws Exception {
 		Path config = tempDir.resolve("color.ini");
 		Files.writeString(config, "[derivate_01]\ninput_dir = MAX\noutput_dir = .\n"
-				+ "output_type = pdf\nrender_ocr_color = 00ff7F\n");
+				+ "output_type = pdf\ndebug_text_layer = true\ndebug_text_layer_color = 00ff7F\n");
 		DerivansParameter params = new DerivansParameter();
 		new CmdLineParser(params, params.getProperties()).parseArgument(
 				tempDir.toString(), "--config-path", config.toString());
 
 		DerivateStepPDF fromFile = (DerivateStepPDF) new DerivansConfiguration(params).getDerivateSteps().get(0);
-		assertEquals(new Color(0, 255, 127), fromFile.getRenderOcrColor().orElseThrow());
+		assertEquals(new Color(0, 255, 127), fromFile.getDebugTextLayerFontColor().orElseThrow());
 
 		DerivansParameter override = new DerivansParameter();
 		new CmdLineParser(override, override.getProperties()).parseArgument(
 				tempDir.toString(), "--config-path", config.toString(), "--render-ocr-color", "123456");
 		DerivateStepPDF fromCli = (DerivateStepPDF) new DerivansConfiguration(override).getDerivateSteps().get(0);
-		assertEquals(new Color(0x12, 0x34, 0x56), fromCli.getRenderOcrColor().orElseThrow());
+		assertEquals(new Color(0x12, 0x34, 0x56), fromCli.getDebugTextLayerFontColor().orElseThrow());
 	}
 
 	@Test
 	void testInvalidOcrColorRejected(@TempDir Path tempDir) throws Exception {
 		Path config = tempDir.resolve("color.ini");
 		Files.writeString(config, "[derivate_01]\ninput_dir = MAX\noutput_dir = .\n"
-				+ "output_type = pdf\nrender_ocr_color = invalid\n");
+				+ "output_type = pdf\ndebug_text_layer = true\ndebug_text_layer_color = invalid\n");
 		DerivansParameter params = new DerivansParameter();
 		params.setPathConfig(config);
 		assertThrows(DigitalDerivansException.class, () -> new DerivansConfiguration(params));
@@ -403,25 +403,25 @@ public class TestDerivansConfiguration {
 	void testOcrOpacityConfigurationAndCliOverride(@TempDir Path tempDir) throws Exception {
 		Path config = tempDir.resolve("opacity.ini");
 		Files.writeString(config, "[derivate_01]\ninput_dir = MAX\noutput_dir = .\n"
-				+ "output_type = pdf\nrender_ocr_opacity = 0.75\n");
+				+ "output_type = pdf\ndebug_text_layer = true\ndebug_text_layer_opacity = 0.75\n");
 		DerivansParameter params = new DerivansParameter();
 		new CmdLineParser(params, params.getProperties()).parseArgument(
 				tempDir.toString(), "--config-path", config.toString());
 		DerivateStepPDF fromFile = (DerivateStepPDF) new DerivansConfiguration(params).getDerivateSteps().get(0);
-		assertEquals(0.75f, fromFile.getRenderOcrOpacity());
+		assertEquals(0.75f, fromFile.getDebugTextLayerOpacity());
 
 		DerivansParameter override = new DerivansParameter();
 		new CmdLineParser(override, override.getProperties()).parseArgument(
 				tempDir.toString(), "--config-path", config.toString(), "--render-ocr-opacity", "0.25");
 		DerivateStepPDF fromCli = (DerivateStepPDF) new DerivansConfiguration(override).getDerivateSteps().get(0);
-		assertEquals(0.25f, fromCli.getRenderOcrOpacity());
+		assertEquals(0.25f, fromCli.getDebugTextLayerOpacity());
 	}
 
 	@Test
 	void testInvalidOcrOpacityRejected(@TempDir Path tempDir) throws Exception {
 		Path config = tempDir.resolve("opacity.ini");
 		Files.writeString(config, "[derivate_01]\ninput_dir = MAX\noutput_dir = .\n"
-				+ "output_type = pdf\nrender_ocr_opacity = invalid\n");
+				+ "output_type = pdf\ndebug_text_layer = true\ndebug_text_layer_opacity = invalid\n");
 		DerivansParameter params = new DerivansParameter();
 		params.setPathConfig(config);
 		assertThrows(DigitalDerivansException.class, () -> new DerivansConfiguration(params));

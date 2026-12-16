@@ -96,9 +96,8 @@ class TestDerivansFulltextRahbar {
 		DerivansConfiguration dConf = new DerivansConfiguration(dParams);
 		int maximal = 2339; // scale A4 with 200 DPI
 		((DerivateStepImage) dConf.getDerivateSteps().get(0)).setMaximal(maximal);
-		((DerivateStepPDF) dConf.getDerivateSteps().get(1)).setRenderModus(TypeConfiguration.RENDER_MODUS_DBUG);
-		((DerivateStepPDF) dConf.getDerivateSteps().get(1)).setRenderLevel(renderLevel);
-		((DerivateStepPDF) dConf.getDerivateSteps().get(1)).setDebugRender(true);
+		((DerivateStepPDF) dConf.getDerivateSteps().get(1)).setRenderTextLevel(renderLevel);
+		((DerivateStepPDF) dConf.getDerivateSteps().get(1)).setDebugTextLayer(true);
 		return dConf;
 	}
 

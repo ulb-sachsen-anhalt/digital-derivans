@@ -89,8 +89,6 @@ public class ITextProcessor implements IPDFProcessor {
 
 	private TypeConfiguration renderLevel;
 
-	private TypeConfiguration renderModus;
-
 	private float dpiScale = 1.0f;
 
 	// high-level access
@@ -135,13 +133,12 @@ public class ITextProcessor implements IPDFProcessor {
 	public void init(DerivateStepPDF pdfStep, IDerivate derivate)
 			throws DigitalDerivansException {
 		this.pdfStep = pdfStep;
-		this.renderLevel = pdfStep.getRenderLevel();
-		this.renderModus = pdfStep.getRenderModus();
-		this.debugRender = pdfStep.getDebugRender();
-		this.renderOcrColor = pdfStep.getRenderOcrColor()
+		this.renderLevel = pdfStep.getRenderTextLevel();
+		this.debugRender = pdfStep.getDebugTextLayer();
+		this.renderOcrColor = pdfStep.getDebugTextLayerFontColor()
 				.<Color>map(color -> new DeviceRgb(color.getRed(), color.getGreen(), color.getBlue()))
 				.orElse(this.dbgColorFont);
-		this.renderOcrOpacity = pdfStep.getRenderOcrOpacity();
+		this.renderOcrOpacity = pdfStep.getDebugTextLayerOpacity();
 		if (this.debugRender && this.renderOcrOpacity == 0f) {
 			throw new DigitalDerivansException("Text layer debugging requires render_ocr_opacity greater than 0");
 		}
@@ -419,8 +416,7 @@ public class ITextProcessor implements IPDFProcessor {
 				return page;
 			}
 			List<PDFTextElement> txtContents = page.getTextcontent().get();
-			if (!txtContents.isEmpty() && (!this.debugRender)
-					&& this.renderModus == TypeConfiguration.RENDER_MODUS_HIDE) {
+			if (!txtContents.isEmpty() && (!this.debugRender)) {
 				pdfCanvas.setTextRenderingMode(PdfCanvasConstants.TextRenderingMode.INVISIBLE);
 			}
 			for (var line : txtContents) {

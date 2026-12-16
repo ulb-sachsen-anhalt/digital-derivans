@@ -79,8 +79,8 @@ class TestPDFSyntheticArabicLines {
 		Path outputLinePath = tempDir.resolve(pdfLineName);
 		DerivateStepPDF pdfStep = new DerivateStepPDF(IDerivans.IMAGE_DIR_MAX, ".");
 		pdfStep.setImageDpi(TEST_DPI);
-		pdfStep.setRenderLevel(DefaultConfiguration.DEFAULT_RENDER_LEVEL);
-		pdfStep.setDebugRender(true);
+		pdfStep.setRenderTextLevel(DefaultConfiguration.DEFAULT_RENDER_LEVEL);
+		pdfStep.setDebugTextLayer(true);
 		pdfStep.setPathPDF(outputLinePath);
 
 		// act once

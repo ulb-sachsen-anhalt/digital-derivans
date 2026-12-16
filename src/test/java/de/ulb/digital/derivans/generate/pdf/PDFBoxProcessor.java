@@ -62,8 +62,6 @@ public class PDFBoxProcessor implements IPDFProcessor {
 
 	private TypeConfiguration renderLevel;
 
-	private TypeConfiguration renderModus;
-
 	private float dpiScale = 1.0f;
 
 	private PDDocument document;
@@ -83,15 +81,14 @@ public class PDFBoxProcessor implements IPDFProcessor {
 	public void init(DerivateStepPDF pdfStep, IDerivate derivate)
 			throws DigitalDerivansException {
 		this.pdfStep = pdfStep;
-		this.renderLevel = pdfStep.getRenderLevel();
-		this.renderModus = pdfStep.getRenderModus();
-		this.debugRender = pdfStep.getDebugRender();
+		this.renderLevel = pdfStep.getRenderTextLevel();
+		this.debugRender = pdfStep.getDebugTextLayer();
 		this.setDpi(pdfStep.getImageDpi());
 		this.pages = pages;
 	}
 
 	private void setDpi(int dpi) throws DigitalDerivansException {
-		if (dpi <= 300 && dpi >= 600) {
+		if (dpi < 72 || dpi > 600) {
 			String msg = String.format("tried to set invalid dpi: '%s' (must be in range 72 - 600)", dpi);
 			LOGGER.error(msg);
 			throw new DigitalDerivansException(msg);

@@ -124,21 +124,21 @@ public class DerivansConfiguration {
 		var pdfStep = this.firstStepByClazz("DerivateStepPDF");
 		if (params.isDebugTextLayer()) {
 			if (pdfStep.isPresent()) {
-				((DerivateStepPDF) pdfStep.get()).setDebugRender(Boolean.TRUE);
+				((DerivateStepPDF) pdfStep.get()).setDebugTextLayer(Boolean.TRUE);
 			} else {
 				LOGGER.warn("cannot debug text layer - no PDF step present");
 			}
 		}
 		if (params.getRenderOcrColor() != null) {
 			if (pdfStep.isPresent()) {
-				((DerivateStepPDF) pdfStep.get()).setRenderOcrColor(params.getRenderOcrColor());
+				((DerivateStepPDF) pdfStep.get()).setDebugTextLayerFontColor(params.getRenderOcrColor());
 			} else {
 				LOGGER.warn("refuse to set OCR color - no PDF step present");
 			}
 		}
 		if (params.getRenderOcrOpacity() != null) {
 			if (pdfStep.isPresent()) {
-				((DerivateStepPDF) pdfStep.get()).setRenderOcrOpacity(params.getRenderOcrOpacity());
+				((DerivateStepPDF) pdfStep.get()).setDebugTextLayerOpacity(params.getRenderOcrOpacity());
 			} else {
 				LOGGER.warn("refuse to set OCR opacity - no PDF step present");
 			}
@@ -408,22 +408,7 @@ public class DerivansConfiguration {
 		Optional<String> optRenderLvl = extractValue(conf, keyPdfRenderLvl, String.class);
 		if (optRenderLvl.isPresent()) {
 			LOGGER.debug("set render text level '{}'", optRenderLvl.get());
-			step.setRenderLevel(TypeConfiguration.get(optRenderLvl.get()));
-		}
-		// whether to show up optional text or keep it invisible
-		String keyPdfRenderVis = section + ".render_text_visibility";
-		Optional<String> optRenderVis = extractValue(conf, keyPdfRenderVis, String.class);
-		if (optRenderVis.isPresent()) {
-			LOGGER.debug("set render text visibility '{}'", optRenderVis.get());
-			step.setRenderModus(TypeConfiguration.get(optRenderVis.get()));
-		}
-		Optional<String> optOcrColor = extractValue(conf, section + ".render_ocr_color", String.class);
-		if (optOcrColor.isPresent()) {
-			step.setRenderOcrColor(optOcrColor.get());
-		}
-		Optional<String> optOcrOpacity = extractValue(conf, section + ".render_ocr_opacity", String.class);
-		if (optOcrOpacity.isPresent()) {
-			step.setRenderOcrOpacity(optOcrOpacity.get());
+			step.setRenderTextLevel(TypeConfiguration.get(optRenderLvl.get()));
 		}
 		// optional contextual shaping for arabic script (presentation forms)
 		String keyPdfRenderShaping = section + ".render_text_shaping";
@@ -432,6 +417,19 @@ public class DerivansConfiguration {
 			boolean mustShape = Boolean.parseBoolean(optRenderShaping.get());
 			LOGGER.debug("set render text shaping to '{}'", mustShape);
 			step.setShapeText(mustShape);
+		}
+		// how to handle text layer debugging
+		Optional<String> optDebugTextLayer = extractValue(conf, section + ".debug_text_layer", String.class);
+		if (optDebugTextLayer.isPresent()) {
+			step.setDebugTextLayer(Boolean.parseBoolean(optDebugTextLayer.get()));
+		}
+		Optional<String> optOcrColor = extractValue(conf, section + ".debug_text_layer_color", String.class);
+		if (optOcrColor.isPresent()) {
+			step.setDebugTextLayerFontColor(optOcrColor.get());
+		}
+		Optional<String> optOcrOpacity = extractValue(conf, section + ".debug_text_layer_opacity", String.class);
+		if (optOcrOpacity.isPresent()) {
+			step.setDebugTextLayerOpacity(optOcrOpacity.get());
 		}
 		// disable automated enrichment of created PDF file into metadata file
 		String keyPdfEnrichMeta = section + "." + DefaultConfiguration.Key.PDF_ENRICH_METADATA;

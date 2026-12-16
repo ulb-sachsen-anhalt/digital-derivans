@@ -55,8 +55,8 @@ class TestPDFulltextODEMLinesPDFBox {
 		TestHelper.copyTree(sourceOcr, targetOcr);
 		DerivateStepPDF pdfStep = new DerivateStepPDF(imageDir.toString(), workDir.toString());
 		pdfStep.setImageDpi(300);
-		pdfStep.setRenderLevel(TypeConfiguration.RENDER_LEVEL_WORD);
-		pdfStep.setDebugRender(true);
+		pdfStep.setRenderTextLevel(TypeConfiguration.RENDER_LEVEL_WORD);
+		pdfStep.setDebugTextLayer(true);
 		DerivateMD derivate = new DerivateMD(targetMets);
 		derivate.init(imageDir);
 		var handler = new GeneratorPDF();

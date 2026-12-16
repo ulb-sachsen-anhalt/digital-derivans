@@ -84,10 +84,10 @@ class TestPDFSyntheticArabicWords {
 		Path outputLinePath = tempDir.resolve(pdfLineName);
 		DerivateStepPDF pdfStep = new DerivateStepPDF(IDerivans.IMAGE_DIR_MAX, ".");
 		pdfStep.setImageDpi(TEST_DPI);
-		pdfStep.setRenderLevel(DefaultConfiguration.DEFAULT_RENDER_LEVEL);
-		pdfStep.setDebugRender(true);
+		pdfStep.setRenderTextLevel(DefaultConfiguration.DEFAULT_RENDER_LEVEL);
+		pdfStep.setDebugTextLayer(true);
 		pdfStep.setPathPDF(outputLinePath);
-		pdfStep.setRenderLevel(TypeConfiguration.RENDER_LEVEL_WORD);
+		pdfStep.setRenderTextLevel(TypeConfiguration.RENDER_LEVEL_WORD);
 		var genPDF = new GeneratorPDF();
 		genPDF.setDerivate(dummyDerivate);
 		genPDF.setStep(pdfStep);

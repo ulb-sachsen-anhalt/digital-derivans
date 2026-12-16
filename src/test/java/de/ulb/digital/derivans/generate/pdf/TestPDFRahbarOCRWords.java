@@ -55,8 +55,8 @@ class TestPDFRahbarOCRWords {
 		Files.copy(sourceImg, pathImageMax.resolve(sourceImg.getFileName()));
 		DerivateStepPDF pdfStep = new DerivateStepPDF(IDerivans.IMAGE_DIR_MAX, ".");
 		pdfStep.setImageDpi(300); // prevent re-scaling for testing
-		pdfStep.setRenderLevel(TypeConfiguration.RENDER_LEVEL_WORD);
-		pdfStep.setDebugRender(true);
+		pdfStep.setRenderTextLevel(TypeConfiguration.RENDER_LEVEL_WORD);
+		pdfStep.setDebugTextLayer(true);
 		pdfStep.setShapeText(true);
 		pdfStep.setPathPDF(workDirWord.resolve("1981185920_88120_word.pdf"));
 		DerivateFS derivate = new DerivateFS(workDirWord);

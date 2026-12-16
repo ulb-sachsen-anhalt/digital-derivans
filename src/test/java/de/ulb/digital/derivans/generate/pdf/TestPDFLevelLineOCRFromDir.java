@@ -57,8 +57,8 @@ class TestPDFLevelLineOCRFromDir {
 
 		// arrange pdf path and pages
 		DerivateStepPDF stepPdf = new DerivateStepPDF(IDerivans.IMAGE_DIR_MAX, ".");
-		stepPdf.setDebugRender(true);
-		stepPdf.setRenderLevel(TypeConfiguration.RENDER_LEVEL_WORD);
+		stepPdf.setDebugTextLayer(true);
+		stepPdf.setRenderTextLevel(TypeConfiguration.RENDER_LEVEL_WORD);
 		stepPdf.setPathPDF(pathTarget.resolve("zd1.pdf"));
 		DerivateFS derivate = new DerivateFS(pathTarget);
 		derivate.init(TestHelper.ULB_MAX_PATH);

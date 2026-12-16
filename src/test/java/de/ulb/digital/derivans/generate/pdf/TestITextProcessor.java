@@ -339,7 +339,7 @@ class TestITextProcessor {
 		Path config = tempDir.resolve("debug.ini");
 		Files.writeString(config, "[derivate_01]\ninput_dir = MAX\noutput_dir = .\noutput_type = pdf\n"
 				+ "pdf_conformance = " + conformance + "\nrender_text_level = " + level
-				+ "\nrender_ocr_color = CC0080\nrender_ocr_opacity = " + opacity + "\n");
+				+ "\ndebug_text_layer_color = CC0080\ndebug_text_layer_opacity = " + opacity + "\n");
 		DerivansParameter params = new DerivansParameter();
 		CmdLineParser parser = new CmdLineParser(params, params.getProperties());
 		if (debug) {
@@ -348,7 +348,7 @@ class TestITextProcessor {
 			parser.parseArgument(tempDir.toString(), "--config-path", config.toString());
 		}
 		DerivateStepPDF step = (DerivateStepPDF) new DerivansConfiguration(params).getDerivateSteps().get(0);
-		assertEquals(debug, step.getDebugRender());
+		assertEquals(debug, step.getDebugTextLayer());
 
 		Path images = Files.createDirectory(tempDir.resolve("MAX"));
 		Path image = images.resolve("page.jpg");
@@ -404,15 +404,13 @@ class TestITextProcessor {
 	@Test
 	void testDebugTextLayerRejectsIncompatibleOpacity() throws Exception {
 		DerivateStepPDF step = new DerivateStepPDF(".", ".");
-		step.setDebugRender(true);
-		step.setRenderOcrOpacity("0");
+		step.setDebugTextLayer(true);
+		step.setConformance("PDF/A-1B");
+		step.setDebugTextLayerOpacity("0.5");
 		ITextProcessor processor = new ITextProcessor();
 		DerivateMD derivate = new DerivateMD(Path.of("src/test/resources/mets/kitodo2/319696111.xml"));
 		assertThrows(DigitalDerivansException.class, () -> processor.init(step, derivate));
-		step.setRenderOcrOpacity("0.5");
-		step.setConformance("PDF/A-1B");
-		assertThrows(DigitalDerivansException.class, () -> processor.init(step, derivate));
-		step.setRenderOcrOpacity("1");
+		step.setDebugTextLayerOpacity("1");
 		assertDoesNotThrow(() -> processor.init(step, derivate));
 	}
 

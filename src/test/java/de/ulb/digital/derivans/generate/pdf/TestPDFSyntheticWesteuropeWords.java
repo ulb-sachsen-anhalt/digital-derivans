@@ -75,10 +75,10 @@ class TestPDFSyntheticWesteuropeWords {
 		// act
 		DerivateStepPDF pdfStep1 = new DerivateStepPDF("MAX", ".");
 		pdfStep1.setImageDpi(TEST_DPI);
-		pdfStep1.setDebugRender(true);
+		pdfStep1.setDebugTextLayer(true);
 		var pdfWordName = String.format("pdf-word-%04d.pdf", N_PAGES);
 		Path outputWordPath = tempDir.resolve(pdfWordName);
-		pdfStep1.setRenderLevel(TypeConfiguration.RENDER_LEVEL_WORD);
+		pdfStep1.setRenderTextLevel(TypeConfiguration.RENDER_LEVEL_WORD);
 		pdfStep1.setPathPDF(outputWordPath);
 		var generatorWords = new GeneratorPDF();
 		generatorWords.setDerivate(testDerivate);

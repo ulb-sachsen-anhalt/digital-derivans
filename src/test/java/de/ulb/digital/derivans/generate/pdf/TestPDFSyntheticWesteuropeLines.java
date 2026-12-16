@@ -83,10 +83,10 @@ class TestPDFSyntheticWesteuropeLines {
 		Path outputLinePath = tempDir.resolve(pdfLineName);
 		DerivateStepPDF pdfStep1 = new DerivateStepPDF("MAX", ".");
 		pdfStep1.setImageDpi(TEST_DPI);
-		pdfStep1.setRenderLevel(DefaultConfiguration.DEFAULT_RENDER_LEVEL);
+		pdfStep1.setRenderTextLevel(DefaultConfiguration.DEFAULT_RENDER_LEVEL);
 		pdfStep1.setConformance("PDF/A-1B");
-		pdfStep1.setDebugRender(true);
-		pdfStep1.setRenderOcrOpacity("1");
+		pdfStep1.setDebugTextLayer(true);
+		pdfStep1.setDebugTextLayerOpacity("1");
 		pdfStep1.setPathPDF(outputLinePath);
 		GeneratorPDF generatorLine = new GeneratorPDF();
 		generatorLine.setDerivate(testDerivate);
